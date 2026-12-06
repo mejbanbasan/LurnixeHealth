@@ -72,7 +72,8 @@ $health_score = 85;
 
 @media (max-width: 991.98px) {
     .profile-page-container {
-        padding-bottom: 100px;
+        min-height: calc(100svh - var(--mobile-header-height) - var(--mobile-content-inset));
+        padding-bottom: 16px;
     }
 }
 </style>

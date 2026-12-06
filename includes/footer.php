@@ -145,30 +145,34 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
     </footer>
 
     <!-- Mobile Bottom Navigation Bar -->
-    <div class="mobile-bottom-nav d-lg-none d-flex justify-content-around">
-        <a href="<?php echo BASE_URL; ?>index.php" class="nav-item <?php echo (basename($_SERVER['PHP_SELF']) === 'index.php') ? 'active' : ''; ?>">
-            <i class="fa-solid fa-house"></i>
-            <span>Home</span>
-        </a>
-        <a href="<?php echo BASE_URL; ?>services.php" class="nav-item <?php echo (basename($_SERVER['PHP_SELF']) === 'services.php') ? 'active' : ''; ?>">
-            <i class="fa-solid fa-user-doctor"></i>
-            <span>Doctors</span>
-        </a>
-        <a href="<?php echo BASE_URL; ?>scanner.php" class="nav-item scan-fab-item <?php echo (basename($_SERVER['PHP_SELF']) === 'scanner.php') ? 'active' : ''; ?>">
-            <div class="scan-fab-btn">
-                <i class="fa-solid fa-qrcode"></i>
-            </div>
-            <span class="scan-label">Scan</span>
-        </a>
-        <a href="<?php echo BASE_URL; ?>contact.php" class="nav-item <?php echo (basename($_SERVER['PHP_SELF']) === 'contact.php') ? 'active' : ''; ?>">
-            <i class="fa-solid fa-calendar-check"></i>
-            <span>Appointments</span>
-        </a>
-        <a href="<?php echo BASE_URL; ?>profile.php" class="nav-item <?php echo (basename($_SERVER['PHP_SELF']) === 'profile.php') ? 'active' : ''; ?>">
-            <i class="fa-solid fa-user"></i>
-            <span>Profile</span>
-        </a>
-    </div>
+    <nav class="mobile-bottom-nav d-lg-none d-flex justify-content-around" aria-label="Mobile navigation">
+        <?php
+        $mobile_nav_items = [
+            'index.php' => ['Home', 'fa-house'],
+            'services.php' => ['Doctors', 'fa-user-doctor'],
+            'scanner.php' => ['Scan', 'fa-qrcode'],
+            'contact.php' => ['Appointments', 'fa-calendar-check'],
+            'profile.php' => ['Profile', 'fa-user'],
+        ];
+        $current_page = basename($_SERVER['PHP_SELF']);
+        foreach ($mobile_nav_items as $path => [$label, $icon]):
+            $is_current = $current_page === $path;
+            $is_scanner = $path === 'scanner.php';
+        ?>
+            <a href="<?php echo BASE_URL . $path; ?>"
+               class="nav-item<?php echo $is_scanner ? ' scan-fab-item' : ''; ?><?php echo $is_current ? ' active' : ''; ?>"
+               <?php if ($is_current): ?>aria-current="page"<?php endif; ?>>
+                <?php if ($is_scanner): ?>
+                    <div class="scan-fab-btn">
+                        <i class="fa-solid <?php echo $icon; ?>" aria-hidden="true"></i>
+                    </div>
+                <?php else: ?>
+                    <i class="fa-solid <?php echo $icon; ?>" aria-hidden="true"></i>
+                <?php endif; ?>
+                <span><?php echo $label; ?></span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
 
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
@@ -182,6 +186,8 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
     <script>
         // Initialize AOS
         document.addEventListener("DOMContentLoaded", function() {
+            if (!window.AOS) return;
+
             AOS.init({
                 duration: 800,
                 easing: 'ease-in-out',

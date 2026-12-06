@@ -19,7 +19,7 @@ try {
 ?>
 
 <!-- Hero Section -->
-<section class="hero-section py-4 py-md-5 mb-5 shadow-sm">
+<section class="hero-section home-hero py-4 py-md-5 mb-lg-5 shadow-sm">
     <div class="container">
         <div class="row align-items-center g-4 g-lg-5">
             <!-- Left Column: Premium HTML Typography & Action Buttons -->
@@ -34,7 +34,7 @@ try {
                 <p class="hero-subtitle text-muted mb-4 fs-5 mx-auto mx-lg-0" style="max-width: 530px; line-height: 1.6; font-size: 1.05rem !important;">
                     Lurnixe Health is your secure digital healthcare companion. Manage your family health records, book doctor appointments, and verify profiles instantly with one simple scan.
                 </p>
-                <div class="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
+                <div class="hero-actions d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
                     <a href="<?php echo BASE_URL; ?>health-card.php" class="btn btn-success text-white px-4 py-3 rounded-3 shadow d-inline-flex align-items-center">
                         <i class="fa-solid fa-address-card me-2 fs-5"></i>
                         <span class="fw-bold">Apply for Health Card</span>

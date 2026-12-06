@@ -32,7 +32,7 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title><?php echo isset($page_title) ? htmlspecialchars($page_title) . " | " . htmlspecialchars($site_name) : htmlspecialchars($meta_title); ?></title>
     <meta name="description" content="<?php echo htmlspecialchars($meta_description); ?>">
     <meta name="keywords" content="<?php echo htmlspecialchars($meta_keywords); ?>">
@@ -60,15 +60,15 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
     <!-- Custom Style CSS -->
     <link href="<?php echo BASE_URL; ?>assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
 </head>
-<body class="<?php echo isset($body_class) ? htmlspecialchars($body_class) : ''; ?>">
+<body class="public-page <?php echo isset($body_class) ? htmlspecialchars($body_class) : ''; ?>">
 
 
 
     <!-- Mobile Top Header -->
-    <div class="mobile-header d-lg-none d-flex justify-content-between align-items-center px-3 py-2 bg-white border-bottom sticky-top shadow-sm" style="height: 100px; z-index: 1020;">
+    <header class="mobile-header d-lg-none d-flex justify-content-between align-items-center gap-2 px-3 bg-white border-bottom sticky-top">
         <div class="d-flex align-items-center gap-2" style="flex: 1; min-width: 0;">
             <?php if (basename($_SERVER['PHP_SELF']) !== 'index.php'): ?>
-                <a href="javascript:history.back()" class="text-dark" style="font-size: 1.3rem; min-width: 32px; display: flex; align-items: center; justify-content: center;">
+                <a href="<?php echo BASE_URL; ?>index.php" class="mobile-header-icon text-decoration-none" aria-label="Home">
                     <i class="fa-solid fa-arrow-left"></i>
                 </a>
                 <span class="fw-bold text-dark font-heading" style="font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
@@ -76,25 +76,19 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
                 </span>
             <?php else: ?>
                 <a href="<?php echo BASE_URL; ?>index.php" class="text-decoration-none d-flex align-items-center gap-2" style="flex: 1; min-width: 0;">
-                    <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="Lurnixe Health" style="width: 180px; max-width: 100%; height: auto; object-fit: contain; background: transparent;" class="flex-shrink-0">
+                    <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="Lurnixe Health" class="mobile-header-brand">
                 </a>
             <?php endif; ?>
         </div>
-        <div class="d-flex align-items-center gap-3">
-            <?php if (basename($_SERVER['PHP_SELF']) !== 'scanner.php'): ?>
-                <a href="#" class="position-relative text-dark" style="font-size: 1.15rem;">
-                    <i class="fa-regular fa-bell"></i>
-                    <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle" style="width: 6px; height: 6px;"></span>
-                </a>
-                <a href="#" class="text-dark" style="font-size: 1.15rem;" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu">
-                    <i class="fa-solid fa-bars"></i>
-                </a>
-            <?php endif; ?>
-        </div>
-    </div>
+        <?php if (basename($_SERVER['PHP_SELF']) !== 'scanner.php'): ?>
+            <button type="button" class="mobile-header-icon" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu" aria-label="Open menu">
+                <i class="fa-solid fa-bars" aria-hidden="true"></i>
+            </button>
+        <?php endif; ?>
+    </header>
 
     <!-- Mobile Offcanvas Menu -->
-    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuLabel" style="width: 280px; z-index: 1050;">
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuLabel">
         <div class="offcanvas-header border-bottom">
             <h5 class="offcanvas-title fw-bold font-heading text-primary d-flex align-items-center" id="mobileMenuLabel">
                 <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="Lurnixe Health" style="width: 160px; max-width: 100%; height: auto; object-fit: contain; background: transparent;">
