@@ -24,6 +24,7 @@ require_once __DIR__ . '/includes/header.php';
     <div class="container py-3">
         <div class="row g-5 align-items-center">
             <div class="col-lg-6" data-aos="fade-right">
+                <a class="btn btn-success rounded-pill px-4 py-2 mb-3" href="contact.php?request=card#inquiry">Request enrollment</a>
                 <h2 class="text-dark mb-4">A Credit Card Sized Lifeline for Your Family</h2>
                 <p class="lead text-muted">
                     Lurnixe Family Health Card is designed to simplify and protect your life. Printed on standard CR80 format, it sits in your wallet and contains instant emergency links.

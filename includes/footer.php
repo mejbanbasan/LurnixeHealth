@@ -149,9 +149,9 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
         <?php
         $mobile_nav_items = [
             'index.php' => ['Home', 'fa-house'],
-            'services.php' => ['Doctors', 'fa-user-doctor'],
+            'services.php' => ['Services', 'fa-user-doctor'],
             'scanner.php' => ['Scan', 'fa-qrcode'],
-            'contact.php' => ['Appointments', 'fa-calendar-check'],
+            'contact.php' => ['Request', 'fa-calendar-check'],
             'profile.php' => ['Profile', 'fa-user'],
         ];
         $current_page = basename($_SERVER['PHP_SELF']);
@@ -159,7 +159,7 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
             $is_current = $current_page === $path;
             $is_scanner = $path === 'scanner.php';
         ?>
-            <a href="<?php echo BASE_URL . $path; ?>"
+            <a href="<?php echo BASE_URL . $path . ($path === 'contact.php' ? '?request=appointment#inquiry' : ''); ?>"
                class="nav-item<?php echo $is_scanner ? ' scan-fab-item' : ''; ?><?php echo $is_current ? ' active' : ''; ?>"
                <?php if ($is_current): ?>aria-current="page"<?php endif; ?>>
                 <?php if ($is_scanner): ?>
@@ -186,7 +186,10 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
     <script>
         // Initialize AOS
         document.addEventListener("DOMContentLoaded", function() {
-            if (!window.AOS) return;
+            if (!window.AOS || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                document.querySelectorAll('[data-aos]').forEach(el => el.removeAttribute('data-aos'));
+                return;
+            }
 
             AOS.init({
                 duration: 800,

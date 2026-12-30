@@ -80,11 +80,9 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
                 </a>
             <?php endif; ?>
         </div>
-        <?php if (basename($_SERVER['PHP_SELF']) !== 'scanner.php'): ?>
-            <button type="button" class="mobile-header-icon" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu" aria-label="Open menu">
-                <i class="fa-solid fa-bars" aria-hidden="true"></i>
-            </button>
-        <?php endif; ?>
+        <button type="button" class="mobile-header-icon" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu" aria-label="Open menu">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
     </header>
 
     <!-- Mobile Offcanvas Menu -->
@@ -192,3 +190,4 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
             </div>
         </div>
     </nav>
+

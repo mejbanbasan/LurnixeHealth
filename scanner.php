@@ -262,9 +262,18 @@ require_once __DIR__ . '/includes/header.php';
     50% { transform: scale(1.1); opacity: 1; }
     100% { transform: scale(1); opacity: 0.8; }
 }
+.scanner-container {min-height:calc(100svh - var(--mobile-header-height) - var(--mobile-content-inset));padding-bottom:24px;}
+.scanner-controls:has(button[style*="display: none"]) {display:none;}
+.scanner-page .scanner-center-logo {display:none;}
+.tap-to-scan-prompt {display:flex;}
+.scanner-page #laser, .scanner-page #overlay {display:none;}
+.scanner-page #scannerError {color:inherit !important;}
+.scanner-page #scanStatus {font-size:.92rem;max-width:320px;}
 </style>
 
 <div class="scanner-container">
+    <h1 class="h4 text-reset">Scan health card</h1>
+    <p id="scanStatus" class="text-center" role="status">Choose the camera or upload a QR image from your device.</p>
     <!-- Centered Scanner Viewport -->
     <div class="scanner-viewport-wrapper" id="scannerWrapper">
         <div id="reader"></div>
@@ -275,18 +284,18 @@ require_once __DIR__ . '/includes/header.php';
             <img src="<?php echo BASE_URL; ?>assets/images/qr_logo.png" alt="Scanner Logo">
         </div>
         <!-- Self-Healing Tap to Activate prompt (for iOS/Safari gesture restrictions) -->
-        <div id="tapToScanPrompt" class="tap-to-scan-prompt">
+        <button type="button" id="tapToScanPrompt" class="tap-to-scan-prompt border-0 w-100">
             <i class="fa-solid fa-camera"></i>
             <span>Tap to start camera</span>
-        </div>
+        </button>
     </div>
 
     <!-- Error message alert -->
-    <div id="scannerError" class="alert alert-danger text-center mx-auto" style="display: none; max-width: 290px; font-size: 0.85rem; border-radius: 12px; border: 1px solid rgba(231, 76, 60, 0.2); background-color: rgba(231, 76, 60, 0.05); color: #e74c3c; margin-bottom: 20px;"></div>
+    <div id="scannerError" role="alert" class="alert alert-danger text-center mx-auto" style="display: none; max-width: 290px; font-size: 0.85rem; border-radius: 12px; border: 1px solid rgba(231, 76, 60, 0.2); background-color: rgba(231, 76, 60, 0.05); color: #e74c3c; margin-bottom: 20px;"></div>
 
     <!-- Camera Controls (minimal switch camera btn) -->
     <div class="scanner-controls">
-        <button id="cameraSwitchBtn" class="camera-select-btn" title="Switch Camera" style="display: none;">
+        <button id="cameraSwitchBtn" class="camera-select-btn" aria-label="Switch camera" title="Switch Camera" style="display: none;">
             <i class="fa-solid fa-camera-rotate"></i>
         </button>
     </div>
@@ -305,279 +314,154 @@ require_once __DIR__ . '/includes/header.php';
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 
 <script>
-document.addEventListener("DOMContentLoaded", function() {
-    const readerDiv = document.getElementById("reader");
-    const switchBtn = document.getElementById("cameraSwitchBtn");
-    const laser = document.getElementById("laser");
-    const overlay = document.getElementById("overlay");
-    const errorDiv = document.getElementById("scannerError");
-    const uploadBtn = document.getElementById("uploadQrBtn");
-    const fileInput = document.getElementById("qrFileInput");
-    const tapPrompt = document.getElementById("tapToScanPrompt");
-    let html5QrScanner = null;
-    let cameraList = [];
-    let currentFacingMode = "environment";
+(() => {
+    const byId = id => document.getElementById(id);
+    const tap = byId('tapToScanPrompt');
+    const flip = byId('cameraSwitchBtn');
+    const upload = byId('uploadQrBtn');
+    const input = byId('qrFileInput');
+    const status = byId('scanStatus');
+    const alert = byId('scannerError');
+    const reader = byId('reader');
+    let busy = false, live = false, leaving = false, generation = 0;
+    let cameraId;
+    let cameras = [];
 
-    // Check if CDN loaded
-    if (typeof Html5Qrcode === "undefined") {
-        showError("Failed to load scanner library. Please check your internet connection.");
-        laser.style.display = 'none';
-        overlay.style.display = 'none';
+    function message(text, error = '') {
+        status.textContent = text;
+        alert.textContent = error;
+        alert.style.display = error ? 'block' : 'none';
+    }
+
+    function paint() {
+        tap.style.display = busy || live ? 'none' : 'flex';
+        flip.style.display = live && cameras.length > 1 ? 'flex' : 'none';
+        upload.disabled = flip.disabled = busy;
+        for (const id of ['laser','overlay']) byId(id).style.display = live ? 'block' : 'none';
+    }
+
+    if (!window.Html5Qrcode) {
+        message('Scanner unavailable.', 'Check your internet connection and reload this page.');
+        tap.querySelector('span').textContent = 'Reload scanner';
+        tap.onclick = () => location.reload();
+        upload.disabled = true;
         return;
     }
+    const scanner = new Html5Qrcode('reader', {
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+        useBarCodeDetectorIfSupported: false
+    });
 
-    // Initialize HTML5 QR Code instance
-    html5QrScanner = new Html5Qrcode("reader");
-
-    // Stop all active MediaStream tracks on the page to prevent camera locks
-    function stopAllActiveMediaStreams() {
-        console.log("Releasing active browser camera tracks...");
-        try {
-            const videos = document.querySelectorAll("video");
-            videos.forEach(video => {
-                if (video.srcObject instanceof MediaStream) {
-                    video.srcObject.getTracks().forEach(track => {
-                        console.log(`Stopping active track: "${track.label}"`);
-                        track.stop();
-                    });
-                    video.srcObject = null;
-                }
-            });
-        } catch (e) {
-            console.warn("Manual MediaStream cleanup error:", e);
-        }
-    }
-
-    // Start Live camera scanning immediately on load
-    startScanning(currentFacingMode, true);
-
-    // Start scan function
-    function startScanning(facingMode, useResolution = false) {
-        console.log(`Starting scan: facingMode=${facingMode}, useResolution=${useResolution}`);
-        laser.style.display = 'block';
-        overlay.style.display = 'block';
-        hideTapToScanPrompt();
-
-        const config = {
-            fps: 20,
-            qrbox: (width, height) => {
-                return { width: width * 0.75, height: height * 0.75 };
-            },
-            // Disable experimental BarcodeDetector API which freezes on some device GPUs
-            useBarCodeDetectorIfSupported: false,
-            experimentalFeatures: {
-                useBarCodeDetectorIfSupported: false
-            }
-        };
-
-        if (useResolution) {
-            config.videoConstraints = {
-                facingMode: facingMode,
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
-            };
-        }
-
-        html5QrScanner.start(
-            { facingMode: facingMode }, // EXACTLY 1 key!
-            config,
-            onScanSuccess,
-            onScanFailure
-        ).then(() => {
-            // WebKit rendering layer repaint force (keeps back camera active on mobile WebKit compositors)
-            setTimeout(() => {
-                try {
-                    const video = readerDiv.querySelector("video");
-                    if (video) {
-                        const originalDisplay = video.style.display || "block";
-                        video.style.display = "none";
-                        video.offsetHeight; // force layout reflow
-                        video.style.display = originalDisplay;
-                        
-                        video.style.opacity = "0.99";
-                        setTimeout(() => {
-                            video.style.opacity = "1";
-                        }, 50);
-
-                        if (video.paused) {
-                            video.play().catch(() => {});
-                        }
-                    }
-                } catch (e) {}
-            }, 400);
-            
-            // Query device list in background to show switch camera button
-            Html5Qrcode.getCameras().then(devices => {
-                cameraList = devices;
-                if (devices && devices.length > 1) {
-                    switchBtn.style.display = "flex";
-                } else {
-                    switchBtn.style.display = "none";
-                }
-            }).catch(err => {
-                console.warn("Error enumerating cameras in background:", err);
-            });
-        }).catch(err => {
-            console.error(`Camera start rejected/failed: ${err}`);
-            
-            // Self-Healing Fallback sequence:
-            if (useResolution) {
-                console.warn("Retrying start scanning with relaxed constraints (no resolution values)...");
-                startScanning(facingMode, false);
-            } else if (facingMode === "environment") {
-                console.warn("Rear camera constraint failed. Attempting front camera fallback...");
-                currentFacingMode = "user";
-                startScanning(currentFacingMode, true);
-            } else {
-                console.warn("Camera streams blocked by browser. Activating manual tap-to-scan prompt.");
-                showTapToScanPrompt("Tap here to start camera");
-                laser.style.display = 'none';
-                overlay.style.display = 'none';
-            }
+    function release() {
+        reader.querySelectorAll('video').forEach(video => {
+            video.srcObject?.getTracks().forEach(track => track.stop());
         });
     }
 
-    // Autoplay watchdog: forces video playing state if browser policy suspends it
-    setInterval(() => {
+    async function stop() {
+        live = false;
         try {
-            const video = readerDiv.querySelector("video");
-            if (video && video.paused && !video.ended) {
-                console.warn("Video stream paused by user-agent/autoplay policy. Force resuming play state...");
-                video.play().then(() => {
-                    console.log("Stream successfully resumed.");
-                }).catch(e => {
-                    console.error(`Failed to force play video: ${e}`);
-                });
-            }
-        } catch (e) {}
-    }, 1000);
-
-    // On Scan Success
-    function onScanSuccess(decodedText, decodedResult) {
-        console.log(`Scan matched text: ${decodedText}`);
-        
-        // Stop scanning immediately to prevent duplicate runs
-        if (html5QrScanner && html5QrScanner.isScanning) {
-            html5QrScanner.stop().then(() => {
-                stopAllActiveMediaStreams();
-                handleSuccess(decodedText);
-            }).catch(err => {
-                console.error("Failed to stop scanner on success:", err);
-                stopAllActiveMediaStreams();
-                handleSuccess(decodedText);
-            });
-        } else {
-            stopAllActiveMediaStreams();
-            handleSuccess(decodedText);
+            if (scanner.isScanning) await scanner.stop();
+        } finally {
+            release();
         }
     }
 
-    // On Scan Failure (quiet/silent)
-    function onScanFailure(error) {
-        // quiet
+    // Only carry a member ID to our own site, never follow a scanned destination.
+    function openCard(raw) {
+        let id = raw.trim();
+        if (/^(https?:\/\/|\/?member\.php\?)/i.test(id)) {
+            const url = new URL(id, location.href);
+            if (!['lurnixehealth.com','www.lurnixehealth.com'].includes(url.hostname)
+                || url.port || url.pathname !== '/member.php' || url.username || url.password
+                || url.searchParams.getAll('id').length !== 1) throw Error();
+            id = url.searchParams.get('id');
+        }
+        if (!/^[a-z0-9_-]{1,58}[0-9]{6}$/i.test(id)) throw Error();
+        leaving = true;
+        location.assign('member.php?id=' + encodeURIComponent(id));
     }
 
-    // Success Redirection Handler
-    function handleSuccess(decodedText) {
-        console.log(`Redirecting to details page for: ${decodedText}`);
-        if (decodedText.includes("member.php?id=")) {
-            window.location.href = decodedText;
-        } else {
-            window.location.href = `member.php?id=${encodeURIComponent(decodedText)}`;
+    async function readCard(decode) {
+        if (busy || leaving) return;
+        const token = ++generation;
+        busy = true;
+        paint();
+        message('Reading QR code…');
+        try {
+            await stop();
+            const value = await decode();
+            if (token === generation) openCard(value);
+        } catch {
+            message('Try again with a health card.', 'No valid Lurnixe Health QR found. Use a clear, uncropped image.');
+        } finally {
+            busy = false;
+            paint();
         }
     }
 
-    // Show error helper
-    function showError(message) {
-        errorDiv.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-2"></i>${message}`;
-        errorDiv.style.display = "block";
+    async function start(device) {
+        if (busy || leaving) return;
+        const token = ++generation;
+        busy = true;
+        paint();
+        message('Waiting for camera access…');
+        try {
+            await stop();
+            if (token !== generation) return;
+            await scanner.start(device || {facingMode:'environment'}, {fps:10},
+                text => {
+                    if (live && token === generation) readCard(() => text);
+                }, () => {});
+            if (token !== generation || document.hidden) return await stop();
+            live = true;
+            message('Center the QR code inside the frame.');
+            cameraId = reader.querySelector('video')?.srcObject?.getVideoTracks()[0]?.getSettings()?.deviceId || device;
+            navigator.mediaDevices?.enumerateDevices?.().then(devices => {
+                if (token !== generation) return;
+                cameras = devices.filter(d => d.kind === 'videoinput' && d.deviceId);
+                paint();
+            }).catch(() => {});
+        } catch {
+            release();
+            message('Camera unavailable.', 'Allow camera access in browser settings, then retry or upload an image.');
+        } finally {
+            busy = false;
+            paint();
+        }
     }
 
-    // Hide error helper
-    function hideError() {
-        errorDiv.innerHTML = "";
-        errorDiv.style.display = "none";
-    }
+    tap.onclick = () => start();
+    flip.onclick = () => {
+        const current = Math.max(0, cameras.findIndex(d => d.deviceId === cameraId));
+        const next = (current + 1) % cameras.length;
+        if (cameras[next]) start(cameras[next].deviceId);
+    };
+    upload.onclick = () => input.click();
+    input.onchange = () => {
+        const file = input.files[0];
+        input.value = '';
+        if (file) readCard(() => scanner.scanFile(file, false));
+    };
 
-    // Switch camera button handler
-    switchBtn.addEventListener("click", () => {
-        if (html5QrScanner && html5QrScanner.isScanning) {
-            console.log("Stopping scanner for camera switch...");
-            html5QrScanner.stop().then(() => {
-                stopAllActiveMediaStreams();
-                console.log("Scanner stopped. Waiting 300ms to allow hardware release...");
-                setTimeout(() => {
-                    currentFacingMode = (currentFacingMode === "environment") ? "user" : "environment";
-                    startScanning(currentFacingMode, true);
-                }, 300);
-            }).catch(err => {
-                console.error("Failed to stop scanner before switching:", err);
-            });
+    function suspend() {
+        // A native file picker can temporarily hide the page.
+        if (!live && !busy) return;
+        generation++;
+        if (live) stop().catch(release).finally(paint);
+        message('Tap to resume or upload a QR image.');
+    }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
+    byId('mobileMenu')?.addEventListener('show.bs.offcanvas', suspend);
+    window.addEventListener('pagehide', suspend);
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) {
+            leaving = false;
+            message('Scan another card or choose a QR image.');
+            paint();
         }
     });
-
-    // Tap to Scan Click/Tap listener (solves Safari page-load user gesture restrictions)
-    tapPrompt.addEventListener("click", () => {
-        console.log("User tapped prompt overlay. Re-triggering camera request under active gesture context...");
-        hideError();
-        startScanning(currentFacingMode, true);
-    });
-
-    function showTapToScanPrompt(msg) {
-        if (msg) {
-            tapPrompt.querySelector("span").textContent = msg;
-        }
-        tapPrompt.style.display = "flex";
-    }
-
-    function hideTapToScanPrompt() {
-        tapPrompt.style.display = "none";
-    }
-
-    // File Upload event handlers
-    uploadBtn.addEventListener("click", () => {
-        fileInput.click();
-    });
-
-    fileInput.addEventListener("change", e => {
-        if (e.target.files.length === 0) return;
-        const file = e.target.files[0];
-        console.log(`User uploaded file: ${file.name} (${file.size} bytes). Processing...`);
-
-        // Step 1: Stop live camera scanning if running
-        let stopPromise = Promise.resolve();
-        if (html5QrScanner && html5QrScanner.isScanning) {
-            stopPromise = html5QrScanner.stop();
-        }
-
-        stopPromise.then(() => {
-            hideError();
-            hideTapToScanPrompt();
-            
-            // Set laser and overlay to display none during static file scanning
-            laser.style.display = 'none';
-            overlay.style.display = 'none';
-
-            // Step 2: Scan the image file
-            html5QrScanner.scanFile(file, false)
-                .then(decodedText => {
-                    handleSuccess(decodedText);
-                })
-                .catch(err => {
-                    console.error(`File decoding failed: ${err}`);
-                    showError("No valid QR code found in this image. Please try a clearer image or use the live scanner.");
-                    fileInput.value = ""; // Reset file input
-                    
-                    // Restart live scanning
-                    startScanning(currentFacingMode, false);
-                });
-        }).catch(err => {
-            console.error("Failed to stop camera scanner for file upload:", err);
-        });
-    });
-});
+    paint();
+})();
 </script>
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

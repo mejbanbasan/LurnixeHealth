@@ -185,6 +185,8 @@ if (empty($member_id)) {
     border-top: 1px solid #F2F4F4;
     padding: 16px 24px;
 }
+.verify-profile-container .stats-value {overflow-wrap:anywhere;}
+.verify-profile-container .menu-item-row:focus-visible {outline:3px solid #0879a3;}
 </style>
 
 <div class="verify-profile-container py-4 py-md-5">
@@ -206,15 +208,7 @@ if (empty($member_id)) {
             </div>
         <?php else: ?>
             
-            <?php
-            // Calculate a dynamic health score based on profile completion percentage
-            $health_score = 75; // base score for registered active accounts
-            if (!empty($member['photo']) && file_exists(__DIR__ . '/' . $member['photo'])) $health_score += 10;
-            if (!empty($member['email'])) $health_score += 5;
-            if (!empty($member['allergies']) && strtolower(trim($member['allergies'])) !== 'none') $health_score += 5;
-            if (!empty($member['health_info']) && strtolower(trim($member['health_info'])) !== 'none') $health_score += 5;
-            if ($health_score > 100) $health_score = 100;
-            ?>
+                            
 
             <div class="row justify-content-center">
                 <div class="col-md-8 col-lg-6">
@@ -223,15 +217,8 @@ if (empty($member_id)) {
                     <div class="d-flex justify-content-between align-items-center mb-4 px-2" data-aos="fade-down">
                         <h3 class="fw-bold mb-0 font-heading text-dark" style="font-size: 1.6rem;">Profile</h3>
                         <div class="d-flex align-items-center gap-3">
-                            <!-- Notification Bell -->
-                            <a href="#" class="position-relative text-dark text-decoration-none bg-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 42px; height: 42px; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'" data-bs-toggle="modal" data-bs-target="#remindersModal">
-                                <i class="fa-regular fa-bell fs-5"></i>
-                                <span class="position-absolute top-2 end-2 p-1 bg-danger border border-light rounded-circle" style="width: 8px; height: 8px;"></span>
-                            </a>
-                            <!-- Settings/Gear Icon -->
-                            <a href="#" class="text-dark text-decoration-none bg-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 42px; height: 42px; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'" data-bs-toggle="modal" data-bs-target="#settingsModal">
-                                <i class="fa-solid fa-gear fs-5"></i>
-                            </a>
+                            <button class="btn bg-white rounded-circle shadow-sm" type="button" aria-label="Reminders" data-bs-toggle="modal" data-bs-target="#remindersModal"><i class="fa-regular fa-bell"></i></button>
+                            <button class="btn bg-white rounded-circle shadow-sm" type="button" aria-label="Settings" data-bs-toggle="modal" data-bs-target="#settingsModal"><i class="fa-solid fa-gear"></i></button>
                         </div>
                     </div>
                     
@@ -251,11 +238,11 @@ if (empty($member_id)) {
                         <p class="text-muted small mb-2"><?php echo !empty($member['email']) ? htmlspecialchars($member['email']) : 'no-email@lurnixehealth.com'; ?> &bull; <?php echo htmlspecialchars($member['mobile']); ?></p>
                         
                         <span class="badge verified-badge-pill px-3 py-1.5 rounded-pill mb-2">
-                            <i class="fa-solid fa-circle-check text-success"></i> Verified User
+                            <i class="fa-solid fa-circle-check text-success"></i> Member profile
                         </span>
                     </div>
 
-                    <!-- Core Stats Grid (Card ID, Blood Group, Health Score) -->
+                    <!-- Core Stats Grid (Card ID, Blood Group, Validity) -->
                     <div class="row g-3 mb-4" data-aos="fade-up" data-aos-delay="50">
                         <div class="col-4">
                             <div class="stats-grid-box">
@@ -271,8 +258,7 @@ if (empty($member_id)) {
                         </div>
                         <div class="col-4">
                             <div class="stats-grid-box">
-                                <div class="stats-label">Health Score</div>
-                                <div class="stats-value text-success"><i class="fa-solid fa-heart-pulse me-1"></i><?php echo $health_score; ?>/100</div>
+                                <div class="stats-label">Valid until</div><div class="stats-value" style="font-size:0.8rem"><?php echo htmlspecialchars(format_date($member['validity_date'])); ?></div>
                             </div>
                         </div>
                     </div>
@@ -284,7 +270,7 @@ if (empty($member_id)) {
                         </div>
                         <div class="flex-grow-1 text-start">
                             <h6 class="mb-0 fw-bold" style="font-size: 0.88rem;">Keep Your Profile Secure</h6>
-                            <span class="small opacity-75" style="font-size: 0.75rem;">Complete your profile verification setup</span>
+                            <span class="small opacity-75" style="font-size: 0.75rem;">Tips for protecting your details</span>
                         </div>
                         <i class="fa-solid fa-chevron-right menu-chevron"></i>
                     </div>
@@ -465,25 +451,7 @@ if (empty($member_id)) {
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-ios-body text-start">
-                            <div class="text-center mb-4">
-                                <span class="fs-1 text-success d-block mb-2"><i class="fa-solid fa-circle-shield"></i></span>
-                                <h6 class="fw-bold text-dark">LFC-Secure Registry Verification</h6>
-                            </div>
-                            <p class="text-muted small">Your medical records are dynamic and verified in real-time under LFC-Secure domain validation logs. Emergency scans are secured to display emergency info only, shielding detailed database tables.</p>
-                            <div class="p-3 bg-light rounded-3 border">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted">Authentication Protocol</span>
-                                    <span class="badge bg-success-subtle text-success small">AES-256</span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted">Registry Query Sync</span>
-                                    <span class="badge bg-primary-subtle text-primary small">REAL-TIME</span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small text-muted">Emergency Access Status</span>
-                                    <span class="badge bg-success-subtle text-success small">GRANTED</span>
-                                </div>
-                            </div>
+                            <p>Keep your card and QR code private. Close this page after viewing your details, especially on a shared device.</p>
                         </div>
                         <div class="modal-ios-footer">
                             <button type="button" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold" data-bs-dismiss="modal">Close</button>
@@ -550,10 +518,10 @@ if (empty($member_id)) {
                             <p class="text-muted small">You can schedule appointments directly with our partner doctors online.</p>
                             <div class="p-4 bg-light rounded-3 border text-center mb-3">
                                 <span class="fs-1 text-muted d-block mb-2"><i class="fa-solid fa-calendar-xmark"></i></span>
-                                <span class="small text-muted d-block">No Active Appointments Scheduled</span>
+                                <span class="small text-muted d-block">Contact the clinic to confirm your appointments.</span>
                             </div>
-                            <a href="<?php echo BASE_URL; ?>services.php" class="btn btn-outline-primary w-100 rounded-pill fw-bold">
-                                <i class="fa-solid fa-user-doctor me-2"></i>Find Partner Doctors & Book
+                            <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="btn btn-outline-primary w-100 rounded-pill fw-bold">
+                                <i class="fa-solid fa-user-doctor me-2"></i>Request an appointment
                             </a>
                         </div>
                         <div class="modal-ios-footer">
@@ -612,7 +580,7 @@ if (empty($member_id)) {
                         </div>
                         <div class="modal-ios-body text-start text-center py-4">
                             <span class="fs-1 text-muted d-block mb-2"><i class="fa-solid fa-prescription-bottle-medical"></i></span>
-                            <h6 class="fw-bold text-dark mb-1">No Active Digital Prescriptions</h6>
+                            <h6 class="fw-bold text-dark mb-1">Contact your doctor for prescriptions</h6>
                             <p class="text-muted small mb-0">Sync your diagnostic reports or prescription files at partner labs or clinics during consultations.</p>
                         </div>
                         <div class="modal-ios-footer">
@@ -631,15 +599,7 @@ if (empty($member_id)) {
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-ios-body text-start">
-                            <p class="text-muted small mb-3">Medicine checkouts and general clinical checkup alert status.</p>
-                            <div class="p-3 bg-light rounded-3 border small mb-2 d-flex align-items-center justify-content-between">
-                                <span><i class="fa-solid fa-clock text-muted me-2"></i>BP Monitoring Checkup</span>
-                                <span class="badge bg-warning text-dark small rounded-pill">Weekly Reminder</span>
-                            </div>
-                            <div class="p-3 bg-light rounded-3 border small d-flex align-items-center justify-content-between">
-                                <span><i class="fa-solid fa-clock text-muted me-2"></i>Annual Vaccine Booster</span>
-                                <span class="badge bg-secondary text-white small rounded-pill">Not Scheduled</span>
-                            </div>
+                            <p>Personal reminders are not available here. Contact your clinic for your follow-up schedule.</p>
                         </div>
                         <div class="modal-ios-footer">
                             <button type="button" class="btn btn-danger w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
@@ -739,26 +699,8 @@ if (empty($member_id)) {
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-ios-body text-start">
-                            <p class="text-muted small">Your account registry has a premium family health card membership active.</p>
-                            <div class="p-3 bg-light rounded-3 border">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted">Membership Card Tier</span>
-                                    <span class="fw-bold text-dark small">Premium Digital & PVC Card</span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted">Payment Registry Status</span>
-                                    <span class="badge bg-success-subtle text-success small">PAID</span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small text-muted">Renewal Status</span>
-                                    <span class="badge bg-secondary-subtle text-secondary small">NOT DUE</span>
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                <a href="<?php echo BASE_URL; ?>admin/generate-card.php?id=<?php echo urlencode($member['member_id']); ?>" target="_blank" class="btn btn-primary w-100 rounded-pill py-2 fw-bold">
-                                    <i class="fa-solid fa-id-card me-2"></i>View Health Card
-                                </a>
-                            </div>
+                            <p>Payment and renewal information is available from the membership team.</p><a href="contact.php#inquiry">Ask about membership</a>
+                            <a href="<?php echo BASE_URL; ?>admin/generate-card.php?id=<?php echo urlencode($member['member_id']); ?>" target="_blank" rel="noopener" class="btn btn-primary w-100 mt-3 rounded-pill">View Health Card</a>
                         </div>
                         <div class="modal-ios-footer">
                             <button type="button" class="btn btn-info w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
@@ -776,20 +718,7 @@ if (empty($member_id)) {
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-ios-body text-start">
-                            <p class="text-muted small">Configure settings for your medical profile views.</p>
-                            <div class="p-3 bg-light rounded-3 border mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-dark fw-bold">Auto-Sync Records</span>
-                                    <span class="badge bg-success-subtle text-success small">ON</span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small text-dark fw-bold">Emergency Profile Visible</span>
-                                    <span class="badge bg-success-subtle text-success small">ON</span>
-                                </div>
-                            </div>
-                            <div class="alert alert-warning small mb-0 rounded-3" role="alert">
-                                <i class="fa-solid fa-circle-exclamation me-1"></i> Settings modifications require admin panel authorization. Please contact support to update your preferences.
-                            </div>
+                            <p>To change your profile preferences, contact the support team.</p><a href="contact.php#inquiry">Contact support</a>
                         </div>
                         <div class="modal-ios-footer">
                             <button type="button" class="btn btn-secondary w-100 rounded-pill py-2.5 fw-bold" data-bs-dismiss="modal">Close</button>
@@ -807,21 +736,8 @@ if (empty($member_id)) {
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-ios-body text-start">
-                            <p class="text-muted small">Need help with card replacements, records sync, or app configuration? Reach our helpdesk directly.</p>
-                            <div class="p-3 bg-light rounded-3 border">
-                                <div class="mb-2 d-flex align-items-center gap-2 small">
-                                    <i class="fa-solid fa-envelope text-success"></i>
-                                    <span>support@lurnixehealth.com</span>
-                                </div>
-                                <div class="mb-2 d-flex align-items-center gap-2 small">
-                                    <i class="fa-solid fa-phone text-success"></i>
-                                    <span>+1 (800) 123-4567</span>
-                                </div>
-                                <div class="d-flex align-items-start gap-2 small">
-                                    <i class="fa-solid fa-location-dot text-success mt-0.5"></i>
-                                    <span>123 Healthcare Blvd, Medical District, NY</span>
-                                </div>
-                            </div>
+                            <p>Need help with your card or a record correction?</p>
+                            <a class="btn btn-success" href="contact.php#inquiry">Contact support</a>
                         </div>
                         <div class="modal-ios-footer">
                             <button type="button" class="btn btn-warning w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
@@ -834,6 +750,18 @@ if (empty($member_id)) {
     </div>
 </div>
 
+<script>
+document.querySelectorAll('div[data-bs-toggle="modal"]').forEach(row => {
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            row.click();
+        }
+    });
+});
+</script>
 <?php
 require_once __DIR__ . '/includes/footer.php';
 ?>

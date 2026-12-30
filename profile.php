@@ -6,7 +6,7 @@
 $page_title = "My Profile";
 require_once __DIR__ . '/includes/header.php';
 
-// Get member ID from session, parameter, or cookie
+// Get member ID from the query or current session
 $member_id = null;
 if (isset($_GET['id'])) {
     $member_id = sanitize_input($_GET['id']);
@@ -15,41 +15,15 @@ if (isset($_GET['id'])) {
 }
 
 $member = null;
-$family_members = [];
 $error = "";
-
-// If no member ID, show a demo profile
-if (empty($member_id)) {
-    // Demo profile data for demonstration
-    $member = [
-        'id' => 1,
-        'member_id' => 'LFC000521',
-        'name' => 'John Alexander Doe',
-        'email' => 'john.doe@example.com',
-        'mobile' => '+91-98765-43210',
-        'blood_group' => 'O+',
-        'dob' => '1990-05-15',
-        'age' => 34,
-        'gender' => 'Male',
-        'photo' => null,
-        'health_info' => 'Hypertension - On medication',
-        'allergies' => 'Penicillin',
-        'validity_date' => '2027-06-15',
-        'status' => 'active'
-    ];
-} else {
+if (!empty($member_id)) {
     // Fetch member from database
     try {
         $stmt = $pdo->prepare("SELECT * FROM members WHERE member_id = ?");
         $stmt->execute([$member_id]);
         $member = $stmt->fetch();
         
-        if ($member) {
-            // Fetch family members
-            $fam_stmt = $pdo->prepare("SELECT * FROM family_members WHERE member_id = ? ORDER BY id ASC");
-            $fam_stmt->execute([$member_id]);
-            $family_members = $fam_stmt->fetchAll();
-        } else {
+        if (!$member) {
             $error = "Member profile not found.";
         }
     } catch (PDOException $e) {
@@ -58,10 +32,23 @@ if (empty($member_id)) {
     }
 }
 
-// Calculate health score (demo)
-$health_score = 85;
+if (!$member):
 ?>
-
+<main class="container py-5">
+    <div class="card mx-auto p-4 border-0 rounded-4 shadow-sm text-center" style="max-width:440px">
+        <i class="fa-solid fa-address-card text-success fs-1 mb-3"></i>
+        <h1 class="h3">Your health card</h1>
+        <p class="text-muted"><?php echo htmlspecialchars($error ?: 'Scan your card or choose a QR image to open your details.'); ?></p>
+        <a class="btn btn-success py-3 rounded-3" href="scanner.php">Scan health card</a>
+        <a class="btn btn-link mt-2" href="health-card.php">How to get a card</a>
+        <a href="contact.php#inquiry">Contact support</a>
+    </div>
+</main>
+<?php
+require __DIR__ . '/includes/footer.php';
+return;
+endif;
+?>
 <style>
 /* Profile Page Specific Styles */
 .profile-page-container {
@@ -97,29 +84,12 @@ $health_score = 85;
                     <?php echo $member ? htmlspecialchars($member['name']) : 'User Profile'; ?>
                 </h1>
                 
-                <!-- Verification Badge -->
-                <div class="profile-badge">
-                    <i class="fa-solid fa-circle-check me-1"></i>
-                    <?php if ($member && $member['status'] === 'active'): ?>
-                        Verified & Active
-                    <?php else: ?>
-                        Profile Status
-                    <?php endif; ?>
-                </div>
+                <div class="profile-badge">Card status: <?php echo htmlspecialchars(ucfirst($member['status'] ?? 'Unknown')); ?></div>
             </div>
         </div>
     </div>
 
     <div class="container py-4">
-        <!-- Error Message -->
-        <?php if (!empty($error)): ?>
-            <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                <i class="fa-solid fa-triangle-exclamation me-2"></i>
-                <?php echo htmlspecialchars($error); ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        <?php endif; ?>
-
         <!-- Health Information Section -->
         <div class="profile-section" data-aos="fade-up">
             <div class="profile-section-title">
@@ -144,96 +114,7 @@ $health_score = 85;
                             <?php echo $member ? date('d M Y', strtotime($member['validity_date'])) : 'N/A'; ?>
                         </span>
                     </div>
-                    <div class="profile-item">
-                        <span class="profile-item-label">Health Score</span>
-                        <div>
-                            <div class="progress" style="height: 6px;">
-                                <div class="progress-bar bg-success" role="progressbar" style="width: <?php echo $health_score; ?>%"></div>
-                            </div>
-                            <small class="text-muted"><?php echo $health_score; ?>/100</small>
-                        </div>
-                    </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- Health Section -->
-        <div class="profile-section" data-aos="fade-up" data-aos-delay="100">
-            <div class="profile-section-title">
-                <i class="fa-solid fa-stethoscope me-2"></i>
-                Health Details
-            </div>
-            <div class="profile-section-content">
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #D5F5E3;">
-                            <i class="fa-solid fa-file-medical text-success"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>My Health Records</h6>
-                            <p>View medical documents</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #D6EAF8;">
-                            <i class="fa-solid fa-calendar-check text-primary"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>My Appointments</h6>
-                            <p>Schedule & history</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #FADBD8;">
-                            <i class="fa-solid fa-users text-danger"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>My Family</h6>
-                            <p><?php echo count($family_members); ?> family members</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #FDEBD0;">
-                            <i class="fa-solid fa-prescription-bottle text-warning"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>My Prescriptions</h6>
-                            <p>Current & past medications</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #E8DAEF;">
-                            <i class="fa-solid fa-bell text-primary"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>Health Reminders</h6>
-                            <p>Medications & checkups</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
             </div>
         </div>
 
@@ -289,94 +170,10 @@ $health_score = 85;
             </div>
         </div>
 
-        <!-- Account Section -->
-        <div class="profile-section" data-aos="fade-up" data-aos-delay="300">
-            <div class="profile-section-title">
-                <i class="fa-solid fa-sliders me-2"></i>
-                Account Settings
-            </div>
-            <div class="profile-section-content">
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon">
-                            <i class="fa-solid fa-user text-primary"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>Personal Information</h6>
-                            <p>Edit profile details</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #D5F5E3;">
-                            <i class="fa-solid fa-map-location-dot text-success"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>Address</h6>
-                            <p>Update address information</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #D6EAF8;">
-                            <i class="fa-solid fa-credit-card text-primary"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>Payment Methods</h6>
-                            <p>Manage payment options</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #FDEBD0;">
-                            <i class="fa-solid fa-gear text-warning"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>Settings</h6>
-                            <p>App preferences & privacy</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-                <a href="#" class="account-menu-item">
-                    <div class="account-menu-left">
-                        <div class="account-menu-icon" style="background-color: #E8DAEF;">
-                            <i class="fa-solid fa-circle-question text-primary"></i>
-                        </div>
-                        <div class="account-menu-text">
-                            <h6>Help & Support</h6>
-                            <p>FAQs & contact support</p>
-                        </div>
-                    </div>
-                    <div class="account-menu-arrow">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </a>
-            </div>
-        </div>
-
-        <!-- Logout Button -->
-        <div class="profile-section" data-aos="fade-up" data-aos-delay="400">
-            <button class="profile-logout-btn w-100" data-logout-url="<?php echo BASE_URL; ?>admin/logout.php">
-                <i class="fa-solid fa-right-from-bracket me-2"></i>
-                Logout
-            </button>
+        <div class="d-grid gap-2 pb-3">
+            <a class="btn btn-success py-3" href="scanner.php">Scan another card</a>
+            <a class="btn btn-outline-primary py-3" href="contact.php#inquiry">Request a correction or get help</a>
         </div>
     </div>
 </div>
-
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

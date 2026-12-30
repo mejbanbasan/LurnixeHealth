@@ -86,6 +86,9 @@ require_once __DIR__ . '/includes/header.php';
     </div>
 </section>
 
+<div class="container text-center py-3">
+    <a href="contact.php?request=appointment#inquiry" class="btn btn-success rounded-pill py-2 px-4">Request appointment</a>
+</div>
 <!-- Doctors Mobile Banner (Mobile Only) -->
 <div class="d-block d-lg-none text-center">
     <img src="<?php echo BASE_URL; ?>assets/images/doctors_mobile_banner.jpg" alt="Our Partner Doctors & Services" class="img-fluid w-100 shadow-sm">

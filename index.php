@@ -32,18 +32,19 @@ try {
                     <span style="color: var(--primary-green);">Our Priority. Always.</span>
                 </h1>
                 <p class="hero-subtitle text-muted mb-4 fs-5 mx-auto mx-lg-0" style="max-width: 530px; line-height: 1.6; font-size: 1.05rem !important;">
-                    Lurnixe Health is your secure digital healthcare companion. Manage your family health records, book doctor appointments, and verify profiles instantly with one simple scan.
+                    Keep your family’s health card close. Scan a card to view its details or request a doctor’s appointment.
                 </p>
                 <div class="hero-actions d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
                     <a href="<?php echo BASE_URL; ?>health-card.php" class="btn btn-success text-white px-4 py-3 rounded-3 shadow d-inline-flex align-items-center">
                         <i class="fa-solid fa-address-card me-2 fs-5"></i>
-                        <span class="fw-bold">Apply for Health Card</span>
+                        <span class="fw-bold">Explore Health Card</span>
                     </a>
-                    <a href="<?php echo BASE_URL; ?>services.php" class="btn btn-outline-primary px-4 py-3 rounded-3 d-inline-flex align-items-center">
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="btn btn-outline-primary px-4 py-3 rounded-3 d-inline-flex align-items-center">
                         <i class="fa-solid fa-calendar-check me-2 fs-5"></i>
-                        <span class="fw-bold">Book Appointment</span>
+                        <span class="fw-bold">Request Appointment</span>
                     </a>
                 </div>
+                <a href="scanner.php" class="scan-link mt-3 d-none d-lg-inline-flex"><i class="fa-solid fa-qrcode"></i> Scan a health card</a>
             </div>
             <!-- Right Column: Crop Graphic with dynamic verification label -->
             <div class="col-lg-6 text-center" data-aos="fade-left">
@@ -299,8 +300,8 @@ try {
         <p class="text-muted mx-auto mb-4" style="max-width: 600px;">
             Apply for your digital Lurnixe Family Health Card today. Store your data securely and ensure your information is ready for emergency scans when needed most.
         </p>
-        <a href="<?php echo BASE_URL; ?>contact.php" class="btn btn-success btn-lg rounded-pill px-5 py-3 w-100 w-sm-auto">
-            <i class="fa-solid fa-file-signature me-2"></i> Enroll Offline Now
+        <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry" class="btn btn-success btn-lg rounded-pill px-5 py-3 w-100 w-sm-auto">
+            <i class="fa-solid fa-file-signature me-2"></i> Request Enrollment
         </a>
     </div>
 </section>

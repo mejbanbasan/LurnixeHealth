@@ -6,6 +6,9 @@
 $page_title = "Contact Us";
 require_once __DIR__ . '/includes/header.php';
 
+$request_type = $_GET['request'] ?? '';
+$request_subject = $request_type === 'appointment' ? 'Appointment request'
+    : ($request_type === 'card' ? 'Health card enrollment' : '');
 $success_msg = "";
 $error_msg = "";
 
@@ -18,13 +21,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
     if (empty($name) || empty($email) || empty($message) || empty($phone)) {
         $error_msg = "Please fill in all required fields.";
+    } elseif (!preg_match('/^[0-9]{10}$/D', $phone)) {
+        $error_msg = "Please enter a valid 10-digit phone number.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error_msg = "Please enter a valid email address.";
     } else {
         try {
             require_once __DIR__ . '/includes/db.php';
             $stmt = $pdo->prepare("INSERT INTO contact_inquiries (full_name, email, phone, message, status) VALUES (?, ?, ?, ?, 'new')");
-            $stmt->execute([$name, $email, $phone, $message]);
+            // The existing inquiry table has no separate subject column.
+            $content = $subject === '' ? $message : $subject . "\n\n" . $message;
+            $stmt->execute([$name, $email, $phone, $content]);
             $success_msg = "Thank you, $name! Your inquiry has been submitted successfully. We will get back to you shortly.";
         } catch (PDOException $e) {
             error_log("Failed to save contact inquiry: " . $e->getMessage());
@@ -104,7 +111,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <!-- Contact Form -->
             <div class="col-lg-7" data-aos="fade-left">
                 <div class="card p-4 border-0 shadow-sm rounded-3 bg-white">
-                    <h3 class="text-dark mb-3">Send a Message</h3>
+                    <h3 id="inquiry" class="text-dark mb-3"><?php echo $request_subject ?: 'Send a Message'; ?></h3>
+                    <?php if ($request_type === 'appointment'): ?>
+                        <p>Tell us your preferred clinic, date and time. Your appointment is only confirmed once the team contacts you.</p>
+                    <?php endif; ?>
+                    <p class="small text-muted">Please leave medical details and card numbers out of this message.</p>
                     
                     <?php if (!empty($success_msg)): ?>
                         <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -120,29 +131,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                         </div>
                     <?php endif; ?>
                     
-                    <form action="" method="POST" class="needs-validation" novalidate>
+                    <form action="" method="POST" class="needs-validation">
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label for="name" class="form-label small fw-bold text-dark">Full Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control rounded-2" id="name" name="name" required placeholder="Enter full name">
+                                <input type="text" class="form-control rounded-2" id="name" autocomplete="name" name="name" required placeholder="Enter full name">
                                 <div class="invalid-feedback">Please enter your name.</div>
                             </div>
                             
                             <div class="col-md-6">
                                 <label for="email" class="form-label small fw-bold text-dark">Email Address <span class="text-danger">*</span></label>
-                                <input type="email" class="form-control rounded-2" id="email" name="email" required placeholder="Enter email address">
+                                <input type="email" class="form-control rounded-2" id="email" autocomplete="email" name="email" required placeholder="Enter email address">
                                 <div class="invalid-feedback">Please enter a valid email address.</div>
                             </div>
                             
                             <div class="col-md-6">
                                 <label for="phone" class="form-label small fw-bold text-dark">Phone Number <span class="text-danger">*</span></label>
-                                <input type="tel" class="form-control rounded-2" id="phone" name="phone" required placeholder="Enter 10-digit number" pattern="[0-9]{10}">
+                                <input type="tel" inputmode="numeric" autocomplete="tel-national" class="form-control rounded-2" id="phone" name="phone" required placeholder="Enter 10-digit number" pattern="[0-9]{10}">
                                 <div class="invalid-feedback">Please enter a valid 10-digit phone number.</div>
                             </div>
                             
                             <div class="col-md-6">
                                 <label for="subject" class="form-label small fw-bold text-dark">Subject</label>
-                                <input type="text" class="form-control rounded-2" id="subject" name="subject" placeholder="Enter message subject">
+                                <input type="text" class="form-control rounded-2" id="subject" name="subject" value="<?php echo htmlspecialchars($request_subject); ?>" placeholder="Enter message subject">
                             </div>
                             
                             <div class="col-12">

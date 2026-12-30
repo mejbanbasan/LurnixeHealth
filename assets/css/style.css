@@ -399,6 +399,7 @@ h1, h2, h3, h4, h5, h6 {
 /* Keep vertical scrolling on the document while clipping animated side overflow. */
 html {
     overflow-x: clip;
+    scroll-padding-top: 108px;
     scroll-behavior: smooth;
 }
 
@@ -1625,3 +1626,32 @@ body.scanner-page {
     }
 }
 
+/* Keep sticky app chrome attached to the viewport. Never make body a scrollport. */
+body.public-page { overflow-x: clip; overflow-y: visible; margin: 0; }
+.public-page :focus-visible { outline: 3px solid #0879a3; outline-offset: 3px; }
+.scan-link { align-items:center; gap:.6rem; min-height:44px; color:#12506b; font-weight:700; text-decoration:none; }
+.scan-link:hover { text-decoration:underline; }
+.home-hero .hero-actions .btn { transition: transform .16s, background-color .16s; }
+.public-page .btn:active, .mobile-header-icon:active { transform:scale(.97); }
+.mobile-bottom-nav .nav-item.active:not(.scan-fab-item) i {
+    background:#e0f6ec; border-radius:20px; padding:5px 14px;
+}
+@media (max-width:991.98px) {
+    html { scroll-padding:calc(var(--mobile-header-height) + 12px) 0 var(--mobile-content-inset); }
+    .public-page .mobile-bottom-nav .nav-item { min-width:0; flex:1 1 20%; }
+    .mobile-bottom-nav .nav-item span { font-size:clamp(10px, 2.8vw, 12px); }
+    .home-hero .hero-subtitle { line-height:1.55 !important; }
+    .public-page .form-control { min-height:48px; }
+    .public-page .profile-item-value { overflow-wrap:anywhere; min-width:0; }
+    .hero-title { text-wrap:balance; }
+    .home-hero .hero-actions { gap:10px !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+    html { scroll-behavior:auto !important; }
+    .public-page *, .public-page *::before, .public-page *::after {
+        animation:none !important; transition:none !important;
+    }
+}
+/* Sideways AOS entrances can enlarge the document even before the first scroll. */
+.public-page [data-aos="fade-left"]:not(.aos-animate),
+.public-page [data-aos="fade-right"]:not(.aos-animate) { transform:translateY(14px); }
