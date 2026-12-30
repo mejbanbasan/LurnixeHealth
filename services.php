@@ -1,249 +1,265 @@
 <?php
 /**
- * Lurnixe Health Card System - Services & Partner Doctors Page
- * June 2026
+ * Lurnixe Health - Services Page
  */
 $page_title = "Services";
+$page_description = "Explore available Lurnixe Health services including family health cards, QR verification, digital member profiles, appointment requests, and dedicated support.";
+$use_redesign_assets = true;
+$page_og_image_rel = 'assets/images/redesign/services-consultation.jpg';
 require_once __DIR__ . '/includes/header.php';
+$svc_phone = trim($settings['contact_phone'] ?? '');
+$svc_tel = preg_replace('/[^0-9+]/', '', $svc_phone);
+$svc_whatsapp = preg_replace('/[^0-9]/', '', $settings['contact_whatsapp'] ?? '');
 ?>
 
-<style>
-/* Service Cards Styling */
-.service-card {
-    background: #ffffff;
-    border-radius: 20px;
-    border: 1px solid rgba(0, 0, 0, 0.05);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    padding: 35px 25px;
-    height: 100%;
-    position: relative;
-    overflow: hidden;
-}
-.service-card:hover {
-    transform: translateY(-8px);
-    box-shadow: 0 15px 35px rgba(26, 188, 156, 0.08);
-    border-color: rgba(26, 188, 156, 0.2);
-}
-.service-icon-box {
-    width: 60px;
-    height: 60px;
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 25px;
-    font-size: 1.6rem;
-    transition: transform 0.3s ease;
-}
-.service-card:hover .service-icon-box {
-    transform: scale(1.1) rotate(5deg);
-}
-.bg-soft-success { background-color: #E8F8F5; color: #1ABC9C; }
-.bg-soft-info { background-color: #EBF5FB; color: #2980B9; }
-.bg-soft-warning { background-color: #FEF9E7; color: #F39C12; }
-.bg-soft-danger { background-color: #FDEDEC; color: #E74C3C; }
-.bg-soft-primary { background-color: #EEF2FF; color: #4F46E5; }
-.bg-soft-purple { background-color: #F5EEF8; color: #8E44AD; }
-
-/* How It Works Section */
-.step-card {
-    background: #ffffff;
-    border: 1px dashed rgba(26, 188, 156, 0.2);
-    border-radius: 16px;
-    padding: 30px 20px;
-    height: 100%;
-    position: relative;
-}
-.step-number {
-    position: absolute;
-    top: -20px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 40px;
-    height: 40px;
-    background-color: #1ABC9C;
-    color: white;
-    font-weight: 700;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 3px solid #ffffff;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-}
-</style>
-
-<section class="py-5 bg-light border-bottom">
-    <div class="container text-center py-4" data-aos="fade-up">
-        <h1 class="display-5 text-dark fw-bold mb-3">Our Partner Doctors & Services</h1>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb justify-content-center mb-0">
-                <li class="breadcrumb-item"><a href="<?php echo BASE_URL; ?>index.php" class="text-decoration-none text-success">Home</a></li>
-                <li class="breadcrumb-item active" aria-current="page">Doctors</li>
-            </ol>
-        </nav>
-    </div>
-</section>
-
-<div class="container text-center py-3">
-    <a href="contact.php?request=appointment#inquiry" class="btn btn-success rounded-pill py-2 px-4">Request appointment</a>
-</div>
-<!-- Doctors Mobile Banner (Mobile Only) -->
-<div class="d-block d-lg-none text-center">
-    <img src="<?php echo BASE_URL; ?>assets/images/doctors_mobile_banner.jpg" alt="Our Partner Doctors & Services" class="img-fluid w-100 shadow-sm">
-</div>
-
-<!-- Core Services Grid Section -->
-<section class="py-5 bg-white">
-    <div class="container py-3">
-        <div class="text-center mb-5" data-aos="fade-up">
-            <h2 class="text-dark fw-bold font-heading">Healthcare Services Ecosystem</h2>
-            <div class="mx-auto bg-success mt-2 mb-3" style="width: 60px; height: 3px;"></div>
-            <p class="text-muted mx-auto" style="max-width: 650px;">Explore the smart digital solutions and clinic partner networks integrated directly into your LurnixeHealth account.</p>
-        </div>
-
-        <div class="row g-4">
-            <!-- Service 1: Digital & Physical Health Card -->
-            <div class="col-md-6 col-lg-4" data-aos="fade-up" data-aos-delay="100">
-                <div class="service-card">
-                    <div class="service-icon-box bg-soft-success">
-                        <i class="fa-solid fa-address-card"></i>
-                    </div>
-                    <h4 class="text-dark fw-bold mb-3" style="font-size: 1.25rem;">Smart Health Cards</h4>
-                    <p class="text-muted small mb-0">
-                        Access your unified medical profile anytime from a browser or carry our premium, double-sided CR80 PVC card. Built to sit in your wallet with emergency tags, blood group indexes, and custom-styled verification QR codes.
+<main id="mainContent">
+    <!-- Services Hero -->
+    <section class="lx-subhero">
+        <div class="lx-container">
+            <div class="lx-subhero-grid">
+                <div>
+                    <nav aria-label="Breadcrumb">
+                        <ol class="lx-breadcrumb">
+                            <li><a href="<?php echo BASE_URL; ?>index.php">Home</a></li>
+                            <li class="sep" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></li>
+                            <li aria-current="page">Services</li>
+                        </ol>
+                    </nav>
+                    <span class="lx-eyebrow">
+                        <i class="fa-solid fa-hand-holding-medical" aria-hidden="true"></i>
+                        Available Services
+                    </span>
+                    <h1 class="lx-subhero-title">
+                        Practical Healthcare Services, <span class="lx-text-accent">Organized Simply.</span>
+                    </h1>
+                    <p class="lx-lead mb-4">
+                        Discover the real, working tools available through Lurnixe Health&mdash;from family health cards and instant QR status lookup to guided appointment requests and ongoing member support.
                     </p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-btn lx-btn-green">
+                            <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
+                            <span>Request Appointment</span>
+                        </a>
+                        <a href="<?php echo BASE_URL; ?>scanner.php" class="lx-btn lx-btn-outline">
+                            <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                            <span>Scan Health Card</span>
+                        </a>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Service 2: Doctor Directory & Appointments -->
-            <div class="col-md-6 col-lg-4" data-aos="fade-up" data-aos-delay="200">
-                <div class="service-card">
-                    <div class="service-icon-box bg-soft-info">
-                        <i class="fa-solid fa-calendar-check"></i>
-                    </div>
-                    <h4 class="text-dark fw-bold mb-3" style="font-size: 1.25rem;">Doctor Directory & Booking</h4>
-                    <p class="text-muted small mb-0">
-                        Browse our extensive database of partner specialists and general practitioners. Search by location, qualification, or clinical department, and instantly submit consultation requests directly from your portal.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Service 3: Unified Medical Registry -->
-            <div class="col-md-6 col-lg-4" data-aos="fade-up" data-aos-delay="300">
-                <div class="service-card">
-                    <div class="service-icon-box bg-soft-purple">
-                        <i class="fa-solid fa-file-waveform"></i>
-                    </div>
-                    <h4 class="text-dark fw-bold mb-3" style="font-size: 1.25rem;">Electronic Health Records</h4>
-                    <p class="text-muted small mb-0">
-                        Consolidate all digital prescriptions, clinical laboratory test results, immunization histories, and doctor consult logs. Say goodbye to lost files and maintain a single secure source of medical truth.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Service 4: Family Health Management -->
-            <div class="col-md-6 col-lg-4" data-aos="fade-up" data-aos-delay="400">
-                <div class="service-card">
-                    <div class="service-icon-box bg-soft-danger">
-                        <i class="fa-solid fa-people-roof"></i>
-                    </div>
-                    <h4 class="text-dark fw-bold mb-3" style="font-size: 1.25rem;">Family Card Management</h4>
-                    <p class="text-muted small mb-0">
-                        Link multiple dependent accounts for children, spouse, or elderly parents under a single primary health card profile. Manage schedules, verify IDs, and coordinate active care records for your whole household.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Service 5: Secure QR Verification -->
-            <div class="col-md-6 col-lg-4" data-aos="fade-up" data-aos-delay="500">
-                <div class="service-card">
-                    <div class="service-icon-box bg-soft-warning">
-                        <i class="fa-solid fa-qrcode"></i>
-                    </div>
-                    <h4 class="text-dark fw-bold mb-3" style="font-size: 1.25rem;">Instant QR-Based Verify</h4>
-                    <p class="text-muted small mb-0">
-                        Allow emergency responders, laboratories, and clinic staff to securely authenticate your health status. Scanning the card's QR code instantly loads your verified status page and emergency medical profile.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Service 6: Clinic Partner Portal -->
-            <div class="col-md-6 col-lg-4" data-aos="fade-up" data-aos-delay="600">
-                <div class="service-card">
-                    <div class="service-icon-box bg-soft-primary">
-                        <i class="fa-solid fa-circle-h"></i>
-                    </div>
-                    <h4 class="text-dark fw-bold mb-3" style="font-size: 1.25rem;">Partner Clinic Sync</h4>
-                    <p class="text-muted small mb-0">
-                        Our backend synchronizes consultation summaries, clinical reports, and prescriptions directly from authorized clinics to your profile, providing an automatically updated timeline of your medical visits.
-                    </p>
+                <div class="lx-media-frame">
+                    <img
+                        src="<?php echo BASE_URL; ?>assets/images/redesign/services-consultation.jpg"
+                        srcset="<?php echo BASE_URL; ?>assets/images/redesign/services-consultation-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/services-consultation.jpg 1152w"
+                        sizes="(max-width: 991px) 100vw, 540px"
+                        width="1152"
+                        height="864"
+                        alt="Friendly Indian doctor speaking attentively with an adult patient inside a bright modern consultation room"
+                        loading="eager"
+                        fetchpriority="high"
+                        decoding="async"
+                    >
                 </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<!-- How It Works Section -->
-<section class="py-5 bg-light border-top border-bottom">
-    <div class="container py-3">
-        <div class="text-center mb-5" data-aos="fade-up">
-            <h2 class="text-dark fw-bold font-heading">How the Ecosystem Works</h2>
-            <div class="mx-auto bg-success mt-2 mb-3" style="width: 60px; height: 3px;"></div>
-            <p class="text-muted mx-auto" style="max-width: 650px;">A seamless connection between you, your family health card, and our partner clinic registry.</p>
-        </div>
+    <!-- Searchable & Filterable Available Services -->
+    <section class="lx-section">
+        <div class="lx-container">
+            <div class="lx-section-head mb-4 lx-reveal">
+                <span class="lx-eyebrow lx-eyebrow-blue">
+                    <i class="fa-solid fa-compass" aria-hidden="true"></i>
+                    Browse Services
+                </span>
+                <h2 class="lx-heading-lg mb-2">What You Can Do With Lurnixe Health</h2>
+                <p class="lx-lead mb-0">Filter by category or search by keyword to jump straight to the right page or request form.</p>
+            </div>
 
-        <div class="row g-4 text-center">
-            <!-- Step 1 -->
-            <div class="col-md-4" data-aos="fade-up" data-aos-delay="100">
-                <div class="step-card">
-                    <div class="step-number">1</div>
-                    <div class="text-success fs-3 mb-3 mt-2"><i class="fa-solid fa-user-plus"></i></div>
-                    <h5 class="text-dark fw-bold mb-2">Enroll & Set Profiles</h5>
-                    <p class="text-muted small mb-0">Register your family account, upload basic medical details (allergies, blood group), and get your digital and physical health cards.</p>
+            <div class="lx-filter-bar lx-reveal" role="region" aria-label="Filter services">
+                <div class="lx-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <label for="lxServiceSearch" class="visually-hidden">Search services</label>
+                    <input type="search" id="lxServiceSearch" class="lx-search-input" placeholder="Search services (e.g. QR, family, card)...">
+                </div>
+                <div class="lx-chips" role="group" aria-label="Service categories">
+                    <button type="button" class="lx-chip" data-lx-filter="all" aria-pressed="true">All Services</button>
+                    <button type="button" class="lx-chip" data-lx-filter="card" aria-pressed="false">Health Card</button>
+                    <button type="button" class="lx-chip" data-lx-filter="verify" aria-pressed="false">Verification</button>
+                    <button type="button" class="lx-chip" data-lx-filter="appointments" aria-pressed="false">Appointments</button>
+                    <button type="button" class="lx-chip" data-lx-filter="support" aria-pressed="false">Support</button>
                 </div>
             </div>
 
-            <!-- Step 2 -->
-            <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
-                <div class="step-card">
-                    <div class="step-number">2</div>
-                    <div class="text-success fs-3 mb-3 mt-2"><i class="fa-solid fa-qrcode"></i></div>
-                    <h5 class="text-dark fw-bold mb-2">Present Card / Scan QR</h5>
-                    <p class="text-muted small mb-0">At emergency setups or partner clinic visits, show the card. The clinician scans the QR code to verify details and pull current emergency files.</p>
-                </div>
-            </div>
+            <p id="lxServiceCount" class="small text-muted mb-3 fw-semibold" aria-live="polite">Showing all 6 services</p>
 
-            <!-- Step 3 -->
-            <div class="col-md-4" data-aos="fade-up" data-aos-delay="300">
-                <div class="step-card">
-                    <div class="step-number">3</div>
-                    <div class="text-success fs-3 mb-3 mt-2"><i class="fa-solid fa-arrows-spin"></i></div>
-                    <h5 class="text-dark fw-bold mb-2">Auto-Sync Consults</h5>
-                    <p class="text-muted small mb-0">Partner doctors document the checkup, and notes/prescriptions sync immediately back to your electronic medical record profile.</p>
+            <div class="lx-services-grid" id="lxServicesGrid">
+                <!-- Service 1 -->
+                <article class="lx-service-item lx-reveal" data-lx-service-cat="card" data-lx-keywords="health card pvc cr80 membership enrollment id wallet">
+                    <div class="lx-service-top">
+                        <span class="lx-service-icon lx-ico-blue"><i class="fa-solid fa-address-card" aria-hidden="true"></i></span>
+                        <span class="lx-service-cat">Health Card</span>
+                    </div>
+                    <h3>Family Health Card</h3>
+                    <p>A physical wallet-sized CR80 health card linked to your unique LFC Member ID and online verification profile.</p>
+                    <div class="lx-service-help"><strong>How it helps:</strong> Keeps basic member identification, blood group, and QR access ready whenever you carry your wallet.</div>
+                    <a href="<?php echo BASE_URL; ?>health-card.php" class="lx-text-link">
+                        <span>Explore Health Card</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </article>
+
+                <!-- Service 2 -->
+                <article class="lx-service-item lx-reveal" data-lx-service-cat="card" data-lx-keywords="digital member profile account view status validity blood group">
+                    <div class="lx-service-top">
+                        <span class="lx-service-icon lx-ico-teal"><i class="fa-solid fa-user-check" aria-hidden="true"></i></span>
+                        <span class="lx-service-cat">Health Card</span>
+                    </div>
+                    <h3>Digital Member Profile</h3>
+                    <p>View an organized member summary displaying identification details, current validity status, and emergency contact information.</p>
+                    <div class="lx-service-help"><strong>How it helps:</strong> Reduces the hassle of searching through scattered paperwork or old messages on your phone.</div>
+                    <a href="<?php echo BASE_URL; ?>profile.php" class="lx-text-link">
+                        <span>Open Profile View</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </article>
+
+                <!-- Service 3 -->
+                <article class="lx-service-item lx-reveal" data-lx-service-cat="verify" data-lx-keywords="qr scanner verify scan camera upload image lookup status">
+                    <div class="lx-service-top">
+                        <span class="lx-service-icon lx-ico-green"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></span>
+                        <span class="lx-service-cat">Verification</span>
+                    </div>
+                    <h3>QR Card Verification</h3>
+                    <p>Built-in browser QR scanner that works with your live phone camera or a saved image of a card&rsquo;s QR code.</p>
+                    <div class="lx-service-help"><strong>How it helps:</strong> Quickly checks whether a Lurnixe Health Card is active, expired, suspended, or deactivated.</div>
+                    <a href="<?php echo BASE_URL; ?>scanner.php" class="lx-text-link">
+                        <span>Open QR Scanner</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </article>
+
+                <!-- Service 4 -->
+                <article class="lx-service-item lx-reveal" data-lx-service-cat="appointments" data-lx-keywords="appointment request visit booking schedule clinic doctor inquiry">
+                    <div class="lx-service-top">
+                        <span class="lx-service-icon lx-ico-amber"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
+                        <span class="lx-service-cat">Appointments</span>
+                    </div>
+                    <h3>Appointment Requests</h3>
+                    <p>Submit your preferred timing and contact details through our structured appointment inquiry form.</p>
+                    <div class="lx-service-help"><strong>How it helps:</strong> Sends your request directly to our team so they can follow up and confirm availability with you.</div>
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-text-link">
+                        <span>Request Appointment</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </article>
+
+                <!-- Service 5 -->
+                <article class="lx-service-item lx-reveal" data-lx-service-cat="card" data-lx-keywords="family members dependent spouse child parents linked records">
+                    <div class="lx-service-top">
+                        <span class="lx-service-icon lx-ico-slate"><i class="fa-solid fa-people-roof" aria-hidden="true"></i></span>
+                        <span class="lx-service-cat">Health Card</span>
+                    </div>
+                    <h3>Family Member Details</h3>
+                    <p>Keep dependent family members&mdash;such as a spouse, children, or parents&mdash;recorded alongside the primary card holder.</p>
+                    <div class="lx-service-help"><strong>How it helps:</strong> Brings basic household details together so managing family card information feels simpler.</div>
+                    <a href="<?php echo BASE_URL; ?>health-card.php#family-details" class="lx-text-link">
+                        <span>Learn About Family Cards</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </article>
+
+                <!-- Service 6 -->
+                <article class="lx-service-item lx-reveal" data-lx-service-cat="support" data-lx-keywords="support help renewal replacement lost card correction update contact">
+                    <div class="lx-service-top">
+                        <span class="lx-service-icon lx-ico-red"><i class="fa-solid fa-life-ring" aria-hidden="true"></i></span>
+                        <span class="lx-service-cat">Support</span>
+                    </div>
+                    <h3>Card Support &amp; Updates</h3>
+                    <p>Get direct help with new enrollments, card renewals, lost card replacements, and member profile corrections.</p>
+                    <div class="lx-service-help"><strong>How it helps:</strong> Connects you directly with our administration desk whenever your details or card status need attention.</div>
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=support#inquiry" class="lx-text-link">
+                        <span>Contact Support</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </article>
+
+                <!-- Empty State -->
+                <div class="lx-empty-state" id="lxServicesEmpty" hidden>
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <h3 class="lx-heading-md mb-2">No matching services found</h3>
+                    <p class="text-muted mb-3">Try a different keyword or clear the category filter to see everything available.</p>
+                    <button type="button" class="lx-btn lx-btn-outline lx-btn-sm" id="lxClearFilters">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                        <span>Clear Filters</span>
+                    </button>
                 </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<!-- Call to Action Section -->
-<section class="py-5 bg-white">
-    <div class="container py-3">
-        <div class="row justify-content-center">
-            <div class="col-lg-8 text-center" data-aos="zoom-in">
-                <h3 class="text-dark fw-bold mb-3">Are you a Healthcare Provider or Clinic?</h3>
-                <p class="text-muted mb-4">
-                    Join LurnixeHealth's expanding partner network. Securely verify member profiles, sync prescriptions directly, and improve patient consult flows.
-                </p>
-                <a href="<?php echo BASE_URL; ?>contact.php" class="btn btn-success rounded-pill px-5 py-3 fw-bold text-white shadow">
-                    <i class="fa-solid fa-handshake me-2"></i> Register Your Clinic
-                </a>
+    <!-- Appointment Request Clarity Section -->
+    <section class="lx-section lx-section-mint">
+        <div class="lx-container">
+            <div class="lx-split lx-reveal">
+                <div>
+                    <span class="lx-eyebrow">
+                        <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
+                        Appointment Inquiries
+                    </span>
+                    <h2 class="lx-heading-lg">Need to Request a Visit?</h2>
+                    <p class="lx-lead mb-3">
+                        Use our online form to share your contact information and preferred date or time window.
+                    </p>
+                    <div class="lx-notice-strip mb-4" role="note">
+                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                        <div>
+                            <strong>Please note:</strong> Submitting the online form sends an <strong>appointment request</strong>&mdash;it does not automatically confirm a slot. Our team reviews every inquiry and confirms appointment availability directly with you.
+                        </div>
+                    </div>
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-btn lx-btn-green">
+                        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                        <span>Go to Appointment Request Form</span>
+                    </a>
+                </div>
+
+                <div class="lx-phone-showcase">
+                    <h3 class="lx-heading-md mb-1">Looking for Something Else?</h3>
+                    <p class="text-muted small mb-2">Reach our support team directly if you did not find what you need above.</p>
+                    <div class="lx-phone-card">
+                        <span class="lx-phone-card-icon lx-ico-blue"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
+                        <div>
+                            <h4>Send an Online Inquiry</h4>
+                            <p>Choose General Inquiry, Enrollment, Replacement, or Profile Correction.</p>
+                        </div>
+                    </div>
+                    <?php if (!empty($svc_tel)): ?>
+                    <div class="lx-phone-card">
+                        <span class="lx-phone-card-icon lx-ico-green"><i class="fa-solid fa-phone" aria-hidden="true"></i></span>
+                        <div>
+                            <h4>Call Support</h4>
+                            <p><a href="tel:<?php echo htmlspecialchars($svc_tel); ?>" class="fw-bold text-decoration-none" style="color: var(--lx-blue);"><?php echo htmlspecialchars($svc_phone); ?></a></p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <?php if (!empty($svc_whatsapp)): ?>
+                    <div class="lx-phone-card">
+                        <span class="lx-phone-card-icon lx-ico-teal"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></span>
+                        <div>
+                            <h4>WhatsApp Support</h4>
+                            <p><a href="https://wa.me/<?php echo htmlspecialchars($svc_whatsapp); ?>" target="_blank" rel="noopener noreferrer" class="fw-bold text-decoration-none" style="color: var(--lx-green-dark);">Start a WhatsApp chat</a></p>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <a href="<?php echo BASE_URL; ?>contact.php" class="lx-btn lx-btn-outline lx-btn-sm align-self-start">
+                        <span>Visit Contact Page</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
+</main>
 
 <?php
 require_once __DIR__ . '/includes/footer.php';
