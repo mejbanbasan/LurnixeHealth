@@ -6,7 +6,7 @@
 $page_title = "Family Health Card";
 $page_description = "Preview the official Lurnixe Family Health Card design, understand QR verification and card statuses, and request enrollment online.";
 $use_v2_assets = true;
-$page_og_image_rel = 'assets/images/redesign/health-card-lifestyle.jpg';
+$page_og_image_rel = 'assets/images/redesign/mobile-health-card.jpg';
 require_once __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/includes/card_renderer.php';
 
@@ -14,12 +14,14 @@ $card_cfg = lx_get_card_settings($pdo, $settings);
 $hc_heading = lx_setting($settings, 'card_page_heading', 'Lurnixe Family Health Card');
 $hc_desc = lx_setting($settings, 'card_page_desc', 'A simple wallet-sized health card paired with QR verification. Preview both the front and back below.');
 $card_faqs = lx_get_faqs($pdo, 'health-card', true);
+$sample_photo = lx_safe_url(lx_setting($settings, 'card_sample_photo', 'assets/images/redesign/ananya-verma-sample.jpg'));
 $sample_member = [
-    'member_id' => 'LFC000004',
+    'member_id' => 'LFC000000',
     'name' => 'Ananya Verma',
     'blood_group' => 'AB+',
     'validity_date' => '2027-09-30',
     'status' => 'active',
+    'photo' => $sample_photo,
     'emergency_mobile' => '',
 ];
 echo lx_render_card_styles();
@@ -78,12 +80,12 @@ echo lx_render_card_styles();
             <div class="lx2-split lx2-reveal">
                 <div class="lx2-photo">
                     <img
-                        src="<?php echo BASE_URL; ?>assets/images/redesign/health-card-lifestyle.jpg"
-                        srcset="<?php echo BASE_URL; ?>assets/images/redesign/health-card-lifestyle-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/health-card-lifestyle.jpg 1152w"
+                        src="<?php echo BASE_URL; ?>assets/images/redesign/mobile-health-card.jpg"
+                        srcset="<?php echo BASE_URL; ?>assets/images/redesign/mobile-health-card-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/mobile-health-card.jpg 1448w"
                         sizes="(max-width: 991px) 100vw, 560px"
-                        width="1152"
-                        height="864"
-                        alt="Indian adult holding a smartphone and a minimalist white and teal membership card"
+                        width="1448"
+                        height="1086"
+                        alt="Indian adult holding a smartphone showing the Lurnixe Health website alongside the official family health card"
                         loading="lazy"
                         decoding="async"
                     >

@@ -29,12 +29,14 @@ $final_cta_desc = lx_setting($settings, 'home_final_cta_desc', 'Send an enrollme
 $home_services = lx_get_services($pdo, true, true);
 $home_faqs = lx_get_faqs($pdo, 'home', true);
 $card_cfg = lx_get_card_settings($pdo, $settings);
+$sample_photo = lx_safe_url(lx_setting($settings, 'card_sample_photo', 'assets/images/redesign/ananya-verma-sample.jpg'));
 $sample_member = [
     'member_id' => 'LFC000000',
     'name' => 'Ananya Verma',
     'blood_group' => 'AB+',
     'validity_date' => '2027-09-30',
     'status' => 'active',
+    'photo' => $sample_photo,
     'emergency_mobile' => '',
 ];
 echo lx_render_card_styles();
@@ -226,12 +228,12 @@ echo lx_render_card_styles();
             <div class="lx2-split is-reverse lx2-reveal">
                 <div class="lx2-photo">
                     <img
-                        src="<?php echo BASE_URL; ?>assets/images/redesign/hero-family.jpg"
-                        srcset="<?php echo BASE_URL; ?>assets/images/redesign/hero-family-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/hero-family.jpg 1152w"
+                        src="<?php echo BASE_URL; ?>assets/images/redesign/family-with-health-card.jpg"
+                        srcset="<?php echo BASE_URL; ?>assets/images/redesign/family-with-health-card-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/family-with-health-card.jpg 1448w"
                         sizes="(max-width: 991px) 100vw, 560px"
-                        width="1152"
-                        height="864"
-                        alt="Smiling Indian family standing together in a bright contemporary healthcare clinic"
+                        width="1448"
+                        height="1086"
+                        alt="Smiling Indian family standing in a bright healthcare clinic holding their Lurnixe Family Health Card"
                         loading="lazy"
                         decoding="async"
                     >

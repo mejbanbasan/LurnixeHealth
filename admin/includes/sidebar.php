@@ -14,7 +14,7 @@ function adm_active(array $pages, string $current): string {
 <aside class="sidebar" id="sidebar-wrapper" aria-label="Admin navigation">
     <div class="sidebar-brand-box">
         <a href="<?php echo BASE_URL; ?>admin/dashboard.php" aria-label="Lurnixe Health Admin Home">
-            <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="Lurnixe Health">
+            <img src="<?php echo BASE_URL; ?>assets/images/logo-light.png" alt="Lurnixe Health">
         </a>
         <button type="button" class="btn btn-sm btn-link text-white d-lg-none p-1" id="sidebarCloseBtn" aria-label="Close sidebar">
             <i class="fa-solid fa-xmark fs-5" aria-hidden="true"></i>

@@ -64,14 +64,14 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     justify-content: space-between;
 }
 .sidebar-brand-box a {
-    background: #FFFFFF;
-    padding: 6px 10px;
-    border-radius: 10px;
+    background: transparent;
+    padding: 2px 0;
+    border-radius: 0;
     display: inline-flex;
     align-items: center;
 }
 .sidebar-brand-box img {
-    width: 152px;
+    width: 176px;
     max-width: 100%;
     height: auto;
     display: block;

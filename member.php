@@ -237,9 +237,17 @@ if (empty($member_id)) {
                         <h4 class="text-dark fw-bold mb-1"><?php echo htmlspecialchars($member['name']); ?></h4>
                         <p class="text-muted small mb-2"><?php echo !empty($member['email']) ? htmlspecialchars($member['email']) : 'no-email@lurnixehealth.com'; ?> &bull; <?php echo htmlspecialchars($member['mobile']); ?></p>
                         
-                        <span class="badge verified-badge-pill px-3 py-1.5 rounded-pill mb-2">
-                            <i class="fa-solid fa-circle-check text-success"></i> Member profile
-                        </span>
+                        <?php
+                        $raw_status = strtolower(trim((string)($member['status'] ?? 'active')));
+                        $is_past_due = !empty($member['validity_date']) && strtotime($member['validity_date']) < strtotime(date('Y-m-d'));
+                        if ($raw_status === 'suspended') {
+                            echo '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-3 py-2 rounded-pill mb-2"><i class="fa-solid fa-ban me-1"></i> Suspended Card</span>';
+                        } elseif ($raw_status === 'expired' || $is_past_due) {
+                            echo '<span class="badge bg-warning bg-opacity-15 text-dark border border-warning px-3 py-2 rounded-pill mb-2"><i class="fa-solid fa-clock me-1"></i> Expired Card</span>';
+                        } else {
+                            echo '<span class="badge verified-badge-pill px-3 py-2 rounded-pill mb-2"><i class="fa-solid fa-circle-check text-success me-1"></i> Active Membership</span>';
+                        }
+                        ?>
                     </div>
 
                     <!-- Core Stats Grid (Card ID, Blood Group, Validity) -->

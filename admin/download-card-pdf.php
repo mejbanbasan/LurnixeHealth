@@ -190,7 +190,7 @@ $pdf->Cell(8, 3.6, $mBlood, 0, 0, 'L');
 // Crisp red blood drop SVG
 $dropSvg = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#C91D2A" d="M12 2.2C12 2.2 5 10.1 5 15a7 7 0 0 0 14 0c0-4.9-7-12.8-7-12.8z"/></svg>';
 $bw = $pdf->GetStringWidth($mBlood);
-$pdf->ImageSVG('@' . $dropSvg, 65.5 + $bw, $my + 2.7, 2.7, 2.7, '', '', '', 0, false);
+$pdf->ImageSVG('@' . $dropSvg, 66.4 + $bw, $my + 2.7, 2.7, 2.7, '', '', '', 0, false);
 
 // Bottom-right white website URL
 $pdf->SetTextColor(255, 255, 255);
@@ -256,21 +256,32 @@ $phoneSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#147E87" stroke-width=
 
 $pdf->SetTextColor(22, 55, 71);
 $pdf->SetFont('helvetica', '', 5.9);
+$pdf->SetDrawColor(20, 126, 135);
+$pdf->SetLineWidth(0.24);
 
 if ($supportEmail !== '') {
-    $pdf->ImageSVG('@' . $mailSvg, 36.8, $cy, 3.0, 3.0, '', '', '', 0, false);
+    // Native crisp vector envelope outline
+    $pdf->RoundedRect(36.9, $cy + 0.45, 2.8, 2.0, 0.35, '1111', 'D');
+    $pdf->Line(37.0, $cy + 0.65, 38.3, $cy + 1.55);
+    $pdf->Line(39.6, $cy + 0.65, 38.3, $cy + 1.55);
     $pdf->SetXY(40.8, $cy - 0.1);
     $pdf->Cell(40, 3.2, $supportEmail, 0, 1, 'L');
     $cy += 4.2;
 }
 
-$pdf->ImageSVG('@' . $globeSvg, 36.8, $cy, 3.0, 3.0, '', '', '', 0, false);
+// Native crisp vector globe outline
+$gx = 38.3; $gy = $cy + 1.45; $gr = 1.3;
+$pdf->Circle($gx, $gy, $gr, 0, 360, 'D');
+$pdf->Ellipse($gx, $gy, 0.62, $gr, 0, 0, 360, 'D');
+$pdf->Line($gx - $gr, $gy, $gx + $gr, $gy);
 $pdf->SetXY(40.8, $cy - 0.1);
 $pdf->Cell(40, 3.2, $website, 0, 1, 'L');
 $cy += 4.2;
 
 if ($supportPhone !== '') {
-    $pdf->ImageSVG('@' . $phoneSvg, 36.8, $cy, 3.0, 3.0, '', '', '', 0, false);
+    // Native crisp vector phone icon outline
+    $pdf->RoundedRect(37.35, $cy + 0.2, 1.9, 2.55, 0.35, '1111', 'D');
+    $pdf->Line(37.9, $cy + 2.35, 38.7, $cy + 2.35);
     $pdf->SetXY(40.8, $cy - 0.1);
     $pdf->Cell(40, 3.2, $supportPhone, 0, 1, 'L');
     $cy += 4.2;

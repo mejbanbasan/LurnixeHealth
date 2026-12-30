@@ -483,7 +483,10 @@ if (!function_exists('lx_render_card_face')) {
 
         $mPhoto = (string)($member['photo_url'] ?? '');
         if ($mPhoto === '' && !empty($member['photo'])) {
-            $mPhoto = $baseUrl . ltrim((string)$member['photo'], '/');
+            $rawPhoto = (string)$member['photo'];
+            $mPhoto = preg_match('#^(https?://|data:|/)#i', $rawPhoto)
+                ? $rawPhoto
+                : $baseUrl . ltrim($rawPhoto, '/');
         }
         $initials = htmlspecialchars(lx_card_initials($mNameRaw), ENT_QUOTES, 'UTF-8');
 
