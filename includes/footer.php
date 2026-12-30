@@ -179,18 +179,20 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     
-    <?php if (empty($use_redesign_assets)): ?>
+    <?php if (empty($use_redesign_assets) && empty($use_v2_assets)): ?>
         <!-- AOS (Animate on Scroll) JS -->
         <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
     <?php endif; ?>
     
     <!-- Custom Main JS -->
     <script src="<?php echo BASE_URL; ?>assets/js/main.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/main.js'); ?>"></script>
-    <?php if (!empty($use_redesign_assets) && file_exists(__DIR__ . '/../assets/js/public-redesign.js')): ?>
+    <?php if (!empty($use_v2_assets) && file_exists(__DIR__ . '/../assets/js/public-v2.js')): ?>
+        <script src="<?php echo BASE_URL; ?>assets/js/public-v2.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/public-v2.js'); ?>"></script>
+    <?php elseif (!empty($use_redesign_assets) && file_exists(__DIR__ . '/../assets/js/public-redesign.js')): ?>
         <script src="<?php echo BASE_URL; ?>assets/js/public-redesign.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/public-redesign.js'); ?>"></script>
     <?php endif; ?>
     
-    <?php if (empty($use_redesign_assets)): ?>
+    <?php if (empty($use_redesign_assets) && empty($use_v2_assets)): ?>
     <script>
         // Initialize AOS
         document.addEventListener("DOMContentLoaded", function() {

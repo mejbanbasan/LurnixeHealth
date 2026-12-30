@@ -43,7 +43,8 @@ try {
     $params = [];
     
     if (!empty($search_value)) {
-        $conditions[] = "(name LIKE ? OR member_id LIKE ? OR mobile LIKE ?)";
+        $conditions[] = "(name LIKE ? OR member_id LIKE ? OR mobile LIKE ? OR email LIKE ?)";
+        $params[] = "%$search_value%";
         $params[] = "%$search_value%";
         $params[] = "%$search_value%";
         $params[] = "%$search_value%";
@@ -80,7 +81,7 @@ try {
     $filtered_records = $count_stmt->fetchColumn();
     
     // 4. Fetch data
-    $sql = "SELECT * FROM members" . $where_sql . " ORDER BY " . $order_by . " " . $order_dir . " LIMIT " . $start . ", " . $length;
+    $sql = "SELECT * FROM members" . $where_sql . " ORDER BY " . $order_by . " " . $order_dir . " LIMIT " . intval($length) . " OFFSET " . intval($start);
     $data_stmt = $pdo->prepare($sql);
     $data_stmt->execute($params);
     $rows = $data_stmt->fetchAll();

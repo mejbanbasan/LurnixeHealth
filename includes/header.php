@@ -6,17 +6,10 @@
 
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/cms_helpers.php';
 
 // Fetch site settings from DB
-$settings = [];
-try {
-    $settings_stmt = $pdo->query("SELECT setting_key, setting_value FROM site_settings");
-    while ($row = $settings_stmt->fetch()) {
-        $settings[$row['setting_key']] = $row['setting_value'];
-    }
-} catch (Exception $e) {
-    error_log("Failed to fetch site settings in header: " . $e->getMessage());
-}
+$settings = lx_get_settings($pdo);
 
 $site_name = !empty($settings['site_name']) ? $settings['site_name'] : 'LurnixeHealth';
 $site_tagline = $settings['site_tagline'] ?? 'Caring for Your Health';
@@ -30,6 +23,7 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
 $canonical_url = isset($page_canonical) ? $page_canonical : (BASE_URL . ltrim(basename($_SERVER['PHP_SELF'] ?? 'index.php'), '/'));
 $og_image = isset($page_og_image) ? $page_og_image : (isset($page_og_image_rel) ? BASE_URL . ltrim($page_og_image_rel, '/') : (BASE_URL . 'assets/images/logo.png'));
 $use_redesign_assets = !empty($use_redesign_assets);
+$use_v2_assets = !empty($use_v2_assets);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -52,8 +46,8 @@ $use_redesign_assets = !empty($use_redesign_assets);
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <?php if ($use_redesign_assets): ?>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <?php if ($use_v2_assets || $use_redesign_assets): ?>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <?php else: ?>
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <?php endif; ?>
@@ -67,18 +61,20 @@ $use_redesign_assets = !empty($use_redesign_assets);
     <!-- FontAwesome 6 (for rich iconography) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
-    <?php if (!$use_redesign_assets): ?>
+    <?php if (!$use_redesign_assets && !$use_v2_assets): ?>
         <!-- AOS (Animate on Scroll) CSS -->
         <link href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" rel="stylesheet">
     <?php endif; ?>
     
     <!-- Custom Style CSS -->
     <link href="<?php echo BASE_URL; ?>assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
-    <?php if ($use_redesign_assets && file_exists(__DIR__ . '/../assets/css/public-redesign.css')): ?>
+    <?php if ($use_v2_assets && file_exists(__DIR__ . '/../assets/css/public-v2.css')): ?>
+        <link href="<?php echo BASE_URL; ?>assets/css/public-v2.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/public-v2.css'); ?>" rel="stylesheet">
+    <?php elseif ($use_redesign_assets && file_exists(__DIR__ . '/../assets/css/public-redesign.css')): ?>
         <link href="<?php echo BASE_URL; ?>assets/css/public-redesign.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/public-redesign.css'); ?>" rel="stylesheet">
     <?php endif; ?>
 </head>
-<body class="public-page <?php echo $use_redesign_assets ? 'lx-redesign ' : ''; ?><?php echo isset($body_class) ? htmlspecialchars($body_class) : ''; ?>">
+<body class="public-page <?php echo $use_v2_assets ? 'lx2-page ' : ($use_redesign_assets ? 'lx-redesign ' : ''); ?><?php echo isset($body_class) ? htmlspecialchars($body_class) : ''; ?>">
 
 
 

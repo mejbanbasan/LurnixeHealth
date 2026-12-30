@@ -1,544 +1,309 @@
 <?php
 /**
- * Lurnixe Health - Public Home Page
+ * Lurnixe Health — Homepage (Phase 2 Editorial Rebuild)
+ * Dynamic content managed via Admin → Website Management & Card Designer.
  */
 $page_title = "Home";
-$page_description = "Access your Lurnixe Family Health Card, scan cards to view member details, explore available services, and request appointments from one simple digital platform.";
-$use_redesign_assets = true;
-$page_og_image_rel = 'assets/images/redesign/hero-family.jpg';
+$page_description = "Better care, closer to your family. Manage your Lurnixe Family Health Card, verify cards with a quick QR scan, and request appointments simply.";
+$use_v2_assets = true;
+$page_og_image_rel = 'assets/images/redesign/hero-banner-desktop.jpg';
 require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/includes/card_renderer.php';
+
+$hero_title = lx_setting($settings, 'home_hero_title', 'Better Care.');
+$hero_highlight = lx_setting($settings, 'home_hero_highlight', 'Closer to Your Family.');
+$hero_desc = lx_setting($settings, 'home_hero_desc', 'Carry one calm, reliable digital family health card. Verify membership status with a quick QR scan and request appointments without the paperwork.');
+$hero_btn1_lbl = lx_setting($settings, 'home_cta1_label', 'Explore Health Card');
+$hero_btn1_url = lx_safe_url(lx_setting($settings, 'home_cta1_url', 'health-card.php'));
+$hero_btn2_lbl = lx_setting($settings, 'home_cta2_label', 'Request Appointment');
+$hero_btn2_url = lx_safe_url(lx_setting($settings, 'home_cta2_url', 'contact.php?request=appointment#inquiry'));
+$hero_img_desk = lx_safe_url(lx_setting($settings, 'home_hero_image', 'assets/images/redesign/hero-banner-desktop.jpg'));
+$hero_img_mob = lx_safe_url(lx_setting($settings, 'home_hero_image_mobile', 'assets/images/redesign/hero-banner-mobile.jpg'));
+
+$intro_heading = lx_setting($settings, 'home_intro_heading', 'Thoughtfully built around how families actually carry health details.');
+$intro_desc = lx_setting($settings, 'home_intro_desc', 'Paper slips get misplaced and phone screenshots get buried. Lurnixe Health organizes your member ID, validity status, linked family members, and emergency contact details in one clean place.');
+
+$final_cta_heading = lx_setting($settings, 'home_final_cta_heading', "Take the Next Step for Your Family's Health.");
+$final_cta_desc = lx_setting($settings, 'home_final_cta_desc', 'Send an enrollment request or speak with our support team to get started with the Lurnixe Family Health Card.');
+
+$home_services = lx_get_services($pdo, true, true);
+$home_faqs = lx_get_faqs($pdo, 'home', true);
+$card_cfg = lx_get_card_settings($pdo, $settings);
+$sample_member = [
+    'member_id' => 'LFC000000',
+    'name' => 'Aarav Sharma (Sample)',
+    'blood_group' => 'B+',
+    'validity_date' => date('Y-m-d', strtotime('+' . $card_cfg['validity_years'] . ' year')),
+    'status' => 'active',
+    'emergency_mobile' => '+91 00000 00000',
+];
+echo lx_render_card_styles();
 ?>
 
 <main id="mainContent">
-    <!-- Hero Section -->
-    <section class="lx-hero">
-        <div class="lx-container">
-            <div class="lx-hero-grid">
-                <div>
-                    <span class="lx-eyebrow">
-                        <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
-                        Digital Family Health Card
-                    </span>
-                    <h1 class="lx-heading-xl">
-                        Your Family&rsquo;s Health,<br>
-                        <span class="lx-text-accent">Always Within Reach.</span>
+    <!-- 1. Immersive Full-Bleed Panoramic Hero (Zero floating card, zero badge clutter) -->
+    <section class="lx2-hero-banner" aria-label="Introduction">
+        <div class="lx2-hero-bg" aria-hidden="true">
+            <img src="<?php echo htmlspecialchars($hero_img_desk); ?>" width="1600" height="760" alt="" loading="eager" fetchpriority="high" decoding="async">
+        </div>
+        <div class="lx2-hero-scrim" aria-hidden="true"></div>
+
+        <!-- Dedicated Mobile Hero Visual -->
+        <div class="lx2-hero-mobile-media">
+            <img src="<?php echo htmlspecialchars($hero_img_mob); ?>" width="800" height="600" alt="Indian doctors warmly speaking with a smiling family in a bright modern clinic" loading="eager" fetchpriority="high" decoding="async">
+        </div>
+
+        <div class="lx2-hero-content">
+            <div class="lx2-wrap">
+                <div class="lx2-hero-copy">
+                    <div class="lx2-hero-rule" aria-hidden="true"></div>
+                    <h1 class="lx2-h1">
+                        <?php echo htmlspecialchars($hero_title); ?><br>
+                        <span class="lx2-accent"><?php echo htmlspecialchars($hero_highlight); ?></span>
                     </h1>
-                    <p class="lx-lead">
-                        Access your family health card, look up member information with a quick QR scan, and request appointments through one simple, mobile-friendly platform.
-                    </p>
-                    <div class="lx-hero-actions">
-                        <a href="<?php echo BASE_URL; ?>health-card.php" class="lx-btn lx-btn-green">
-                            <i class="fa-solid fa-address-card" aria-hidden="true"></i>
-                            <span>Explore Health Card</span>
-                        </a>
-                        <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-btn lx-btn-outline">
-                            <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
-                            <span>Request Appointment</span>
-                        </a>
-                    </div>
-                    <div class="lx-hero-meta">
-                        <a href="<?php echo BASE_URL; ?>scanner.php" class="lx-text-link">
-                            <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
-                            <span>Scan a health card</span>
+                    <p class="lx2-lead"><?php echo htmlspecialchars($hero_desc); ?></p>
+                    <div class="lx2-hero-actions">
+                        <a href="<?php echo htmlspecialchars($hero_btn1_url); ?>" class="lx2-btn lx2-btn-primary">
+                            <span><?php echo htmlspecialchars($hero_btn1_lbl); ?></span>
                             <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
                         </a>
+                        <a href="<?php echo htmlspecialchars($hero_btn2_url); ?>" class="lx2-btn lx2-btn-outline">
+                            <span><?php echo htmlspecialchars($hero_btn2_lbl); ?></span>
+                        </a>
                     </div>
-                    <ul class="lx-hero-points">
-                        <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Family member linking</li>
-                        <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Quick QR lookup</li>
-                        <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Mobile-ready access</li>
-                    </ul>
-                </div>
-
-                <div class="lx-hero-visual">
-                    <div class="lx-media-frame">
-                        <img
-                            src="<?php echo BASE_URL; ?>assets/images/redesign/hero-family.jpg"
-                            srcset="<?php echo BASE_URL; ?>assets/images/redesign/hero-family-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/hero-family.jpg 1152w"
-                            sizes="(max-width: 991px) 100vw, 540px"
-                            width="1152"
-                            height="864"
-                            alt="Smiling Indian father, mother, and child in a bright modern healthcare clinic lobby"
-                            loading="eager"
-                            fetchpriority="high"
-                            decoding="async"
-                        >
-                    </div>
-
-                    <!-- Clearly labeled HTML/CSS sample card preview -->
-                    <div class="lx-hero-card-float" aria-label="Sample digital health card preview">
-                        <div class="lx-hero-card-float-top">
-                            <span class="lx-hero-card-float-brand">
-                                <img src="<?php echo BASE_URL; ?>assets/images/qr_logo.png" width="22" height="22" alt="Lurnixe Health emblem">
-                                <span>Lurnixe Health</span>
-                            </span>
-                            <span class="lx-sample-pill">Sample</span>
-                        </div>
-                        <div class="lx-hero-card-float-body">
-                            <div>
-                                <p class="lx-hero-card-float-name">Aarav Sharma</p>
-                                <p class="lx-hero-card-float-id">ID: LFC000000 &bull; Dec 2027</p>
-                                <span class="lx-hero-card-float-status">
-                                    <i class="fa-solid fa-circle fa-2xs" aria-hidden="true"></i> Sample Active View
-                                </span>
-                            </div>
-                            <div class="lx-hero-card-float-qr" aria-hidden="true">
-                                <svg viewBox="0 0 29 29" width="40" height="40" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M0 0h9v9H0zM2 2v5h5V2zM3 3h3v3H3zM20 0h9v9h-9zM22 2v5h5V2zM23 3h3v3h-3zM0 20h9v9H0zM2 22v5h5v-5zM3 23h3v3H3zM12 1h2v2h-2zM16 1h2v4h-2zM11 4h3v2h-3zM14 7h4v2h-4zM1 12h4v2H1zM7 11h2v4H7zM11 11h5v2h-5zM18 11h3v4h-3zM23 11h5v2h-5zM11 15h3v4h-3zM15 16h3v2h-3zM20 17h4v2h-4zM26 15h3v4h-3zM12 21h4v2h-4zM18 20h2v5h-2zM22 22h3v3h-3zM26 22h3v6h-3zM12 25h5v3h-5zM20 26h4v3h-4z"/>
-                                </svg>
-                            </div>
-                        </div>
+                    <div class="lx2-hero-scan">
+                        <a href="<?php echo BASE_URL; ?>scanner.php" class="lx2-link">
+                            <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                            <span>Scan an existing health card</span>
+                        </a>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Quick Actions (App-style grid on mobile, compact utility bar on desktop) -->
-    <section class="lx-quick-section" aria-label="Quick actions">
-        <div class="lx-container">
-            <div class="lx-quick-head d-lg-none">
-                <h2 class="lx-quick-title">Quick Actions</h2>
-                <span class="small text-muted">Tap to open</span>
-            </div>
-            <div class="lx-quick-grid">
-                <a href="<?php echo BASE_URL; ?>health-card.php" class="lx-quick-item">
-                    <span class="lx-quick-icon lx-ico-blue"><i class="fa-solid fa-id-card" aria-hidden="true"></i></span>
-                    <span class="lx-quick-label">Health Card</span>
-                </a>
-                <a href="<?php echo BASE_URL; ?>scanner.php" class="lx-quick-item">
-                    <span class="lx-quick-icon lx-ico-green"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></span>
-                    <span class="lx-quick-label">Scan QR</span>
-                </a>
-                <a href="<?php echo BASE_URL; ?>services.php" class="lx-quick-item">
-                    <span class="lx-quick-icon lx-ico-teal"><i class="fa-solid fa-hand-holding-medical" aria-hidden="true"></i></span>
-                    <span class="lx-quick-label">Services</span>
-                </a>
-                <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-quick-item">
-                    <span class="lx-quick-icon lx-ico-amber"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
-                    <span class="lx-quick-label">Request Visit</span>
-                </a>
-                <a href="<?php echo BASE_URL; ?>profile.php" class="lx-quick-item">
-                    <span class="lx-quick-icon lx-ico-slate"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
-                    <span class="lx-quick-label">My Profile</span>
-                </a>
-                <a href="<?php echo BASE_URL; ?>contact.php?request=support#inquiry" class="lx-quick-item">
-                    <span class="lx-quick-icon lx-ico-red"><i class="fa-solid fa-headset" aria-hidden="true"></i></span>
-                    <span class="lx-quick-label">Support</span>
-                </a>
+    <!-- 2. Short Editorial Introduction -->
+    <section class="lx2-section">
+        <div class="lx2-wrap">
+            <div class="lx2-intro-grid lx2-reveal">
+                <div>
+                    <span class="lx2-kicker">Lurnixe Health</span>
+                    <h2 class="lx2-h2"><?php echo htmlspecialchars($intro_heading); ?></h2>
+                    <p class="lx2-lead mb-0"><?php echo htmlspecialchars($intro_desc); ?></p>
+                </div>
+                <div class="lx2-intro-points">
+                    <div class="lx2-intro-point">
+                        <h3>One consistent member ID</h3>
+                        <p>Wallet-sized CR80 card paired with a clear validity status maintained by our team.</p>
+                    </div>
+                    <div class="lx2-intro-point">
+                        <h3>Public-safe QR lookup</h3>
+                        <p>Quickly verify status and emergency contact details from any smartphone browser.</p>
+                    </div>
+                    <div class="lx2-intro-point">
+                        <h3>Human-assisted support</h3>
+                        <p>Enrollment, renewals, replacements, and visit requests handled directly by staff.</p>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
 
-    <!-- Digital Health Card Showcase -->
-    <section class="lx-section lx-section-mint mt-4">
-        <div class="lx-container">
-            <div class="lx-split lx-reveal">
-                <div class="lx-card-stage">
-                    <div class="lx-id-card lx-id-front" role="img" aria-label="Sample Lurnixe Family Health Card mockup showing placeholder member name Aarav Sharma, sample ID LFC000000, and illustrative QR block">
-                        <div class="lx-id-top">
-                            <div class="lx-id-brand">
-                                <div class="lx-id-brand-mark">
-                                    <img src="<?php echo BASE_URL; ?>assets/images/qr_logo.png" width="48" height="48" alt="Lurnixe Health emblem">
-                                </div>
-                                <div>
-                                    <div class="lx-id-brand-name">Lurnixe Health</div>
-                                    <div class="lx-id-brand-sub">Family Health Card</div>
-                                </div>
-                            </div>
-                            <span class="lx-id-sample-tag">Sample Preview</span>
-                        </div>
-                        <div class="lx-id-main">
-                            <div class="lx-id-details">
-                                <span class="lx-id-label">Member Name</span>
-                                <div class="lx-id-holder">Aarav Sharma</div>
-                                <div class="lx-id-meta-row">
-                                    <div>
-                                        <span class="lx-id-label">Member ID</span>
-                                        <span class="lx-id-val is-mono">LFC000000</span>
-                                    </div>
-                                    <div>
-                                        <span class="lx-id-label">Valid Thru</span>
-                                        <span class="lx-id-val">12/2027</span>
-                                    </div>
-                                    <div>
-                                        <span class="lx-id-label">Blood Group</span>
-                                        <span class="lx-id-val">B+</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="lx-id-qr-box" aria-hidden="true">
-                                <svg viewBox="0 0 29 29" fill="#103A4E" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M0 0h9v9H0zM2 2v5h5V2zM3 3h3v3H3zM20 0h9v9h-9zM22 2v5h5V2zM23 3h3v3h-3zM0 20h9v9H0zM2 22v5h5v-5zM3 23h3v3H3zM12 1h2v2h-2zM16 1h2v4h-2zM11 4h3v2h-3zM14 7h4v2h-4zM1 12h4v2H1zM7 11h2v4H7zM11 11h5v2h-5zM18 11h3v4h-3zM23 11h5v2h-5zM11 15h3v4h-3zM15 16h3v2h-3zM20 17h4v2h-4zM26 15h3v4h-3zM12 21h4v2h-4zM18 20h2v5h-2zM22 22h3v3h-3zM26 22h3v6h-3zM12 25h5v3h-5zM20 26h4v3h-4z"/>
-                                </svg>
-                                <span class="lx-id-qr-caption">Sample QR</span>
-                            </div>
-                        </div>
-                        <div class="lx-id-bottom">
-                            <span class="lx-id-status"><span class="lx-id-status-dot"></span> Active (Sample)</span>
-                            <span>www.lurnixehealth.com</span>
+    <!-- 3. Shared CR80 Health Card Product Showcase -->
+    <section class="lx2-section lx2-section-soft">
+        <div class="lx2-wrap">
+            <div class="lx2-split lx2-reveal">
+                <div class="lx2-card-showcase" data-lx2-flip-group>
+                    <div class="text-center">
+                        <div class="lx2-segmented" role="group" aria-label="Preview health card side">
+                            <button type="button" class="lx2-seg-btn" data-lx2-flip-btn="front" aria-pressed="true">Front</button>
+                            <button type="button" class="lx2-seg-btn" data-lx2-flip-btn="back" aria-pressed="false">Back</button>
                         </div>
                     </div>
-                    <p class="lx-card-caption">Illustrative preview using sample information only. Not a real member card or scannable QR code.</p>
+                    <div class="lx2-card-flip-wrap" data-lx2-flip-wrap>
+                        <div class="lx2-card-flip-inner">
+                            <div class="lx2-card-face is-front" aria-hidden="false">
+                                <?php echo lx_render_card_face('front', $sample_member, $card_cfg, ['is_sample' => true]); ?>
+                            </div>
+                            <div class="lx2-card-face is-back" aria-hidden="true">
+                                <?php echo lx_render_card_face('back', $sample_member, $card_cfg, ['is_sample' => true]); ?>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="lx2-card-note">Standard CR80 (85.6 &times; 53.98 mm) preview using sample information only. Not a scannable member card.</p>
                 </div>
 
                 <div>
-                    <span class="lx-eyebrow lx-eyebrow-blue">
-                        <i class="fa-solid fa-address-card" aria-hidden="true"></i>
-                        One Card for Your Family
-                    </span>
-                    <h2 class="lx-heading-lg">Keep Essential Health Card Details Ready Whenever You Need Them</h2>
-                    <p class="lx-lead mb-3">
-                        The Lurnixe Family Health Card pairs a wallet-sized CR80 card with a convenient online profile. Scanning the card&rsquo;s QR code opens public-safe member identification, current validity status, and emergency contact details.
+                    <span class="lx2-kicker">Health Card System</span>
+                    <h2 class="lx2-h2">Physical durability meets effortless digital verification.</h2>
+                    <p class="lx2-lead">
+                        Designed directly from our active card system so what you preview online matches the card issued to your family.
                     </p>
-                    <ul class="lx-checklist">
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Unique Member ID</strong> assigned during registration for straightforward lookup.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>QR-based profile access</strong> from any smartphone browser using our built-in scanner.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Clear validity &amp; status</strong> indicating whether a card is active, expired, suspended, or deactivated.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Family member records</strong> linked cleanly under the primary card holder&rsquo;s account.</span>
-                        </li>
+                    <ul class="lx2-checklist">
+                        <li><i class="fa-solid fa-check" aria-hidden="true"></i><span>Clear member name, unique LFC Member ID, and live validity date.</span></li>
+                        <li><i class="fa-solid fa-check" aria-hidden="true"></i><span>High-contrast QR code linking straight to the member&rsquo;s public status view.</span></li>
+                        <li><i class="fa-solid fa-check" aria-hidden="true"></i><span>Support contact details pulled directly from official site settings.</span></li>
                     </ul>
                     <div class="d-flex flex-wrap gap-3">
-                        <a href="<?php echo BASE_URL; ?>health-card.php" class="lx-btn lx-btn-primary">
-                            <span>Explore Card Benefits</span>
-                            <i class="fa-solid fa-arrow-right fa-sm" aria-hidden="true"></i>
-                        </a>
-                        <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry" class="lx-btn lx-btn-outline">
-                            Request Enrollment
-                        </a>
+                        <a href="<?php echo BASE_URL; ?>health-card.php" class="lx2-btn lx2-btn-primary">View Card Details</a>
+                        <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry" class="lx2-btn lx2-btn-outline">Request Enrollment</a>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- How It Works (Connected Process Timeline) -->
-    <section class="lx-section">
-        <div class="lx-container">
-            <div class="lx-section-head is-center lx-reveal">
-                <span class="lx-eyebrow">
-                    <i class="fa-solid fa-route" aria-hidden="true"></i>
-                    Simple Process
-                </span>
-                <h2 class="lx-heading-lg">How Lurnixe Health Works</h2>
-                <p class="lx-lead mb-0">Four straightforward steps to enroll your family and start using your digital and physical health card.</p>
-            </div>
-
-            <div class="lx-steps lx-reveal">
-                <article class="lx-step">
-                    <div class="lx-step-head">
-                        <span class="lx-step-num">01</span>
-                        <span class="lx-step-line" aria-hidden="true"></span>
-                    </div>
-                    <div>
-                        <h3>Request Enrollment</h3>
-                        <p>Send a health card enrollment inquiry online or reach out directly to our support team by phone or WhatsApp.</p>
-                    </div>
-                </article>
-                <article class="lx-step">
-                    <div class="lx-step-head">
-                        <span class="lx-step-num">02</span>
-                        <span class="lx-step-line" aria-hidden="true"></span>
-                    </div>
-                    <div>
-                        <h3>Complete Registration</h3>
-                        <p>Our administration desk assists you in registering the primary card holder and linked family member details.</p>
-                    </div>
-                </article>
-                <article class="lx-step">
-                    <div class="lx-step-head">
-                        <span class="lx-step-num">03</span>
-                        <span class="lx-step-line" aria-hidden="true"></span>
-                    </div>
-                    <div>
-                        <h3>Receive Your Health Card</h3>
-                        <p>Get your assigned LFC Member ID, printed CR80 health card, and unique QR code tied to your member profile.</p>
-                    </div>
-                </article>
-                <article class="lx-step">
-                    <div class="lx-step-head">
-                        <span class="lx-step-num">04</span>
-                        <span class="lx-step-line" aria-hidden="true"></span>
-                    </div>
-                    <div>
-                        <h3>Scan &amp; Access Details</h3>
-                        <p>Use the mobile QR scanner anytime to check card status, validity dates, and public-safe emergency contact info.</p>
-                    </div>
-                </article>
-            </div>
-        </div>
-    </section>
-
-    <!-- Healthcare Services Overview -->
-    <section class="lx-section lx-section-alt">
-        <div class="lx-container">
-            <div class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4 lx-reveal">
-                <div class="lx-section-head mb-0">
-                    <span class="lx-eyebrow lx-eyebrow-blue">
-                        <i class="fa-solid fa-grip" aria-hidden="true"></i>
-                        Available Services
-                    </span>
-                    <h2 class="lx-heading-lg mb-2">Practical Tools Built for Everyday Access</h2>
-                    <p class="lx-lead mb-0">Explore the services currently supported across the Lurnixe Health platform.</p>
+    <!-- 4. Practical Services (Clean Editorial Hairline Rows) -->
+    <section class="lx2-section">
+        <div class="lx2-wrap">
+            <div class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4 lx2-reveal">
+                <div style="max-width: 620px;">
+                    <span class="lx2-kicker">Services</span>
+                    <h2 class="lx2-h2 mb-2">Practical capabilities built for everyday use</h2>
+                    <p class="lx2-lead mb-0">Managed directly from the Lurnixe Health admin panel so offerings always stay accurate.</p>
                 </div>
-                <a href="<?php echo BASE_URL; ?>services.php" class="lx-btn lx-btn-outline flex-shrink-0">
-                    <span>Explore Services</span>
-                    <i class="fa-solid fa-arrow-right fa-sm" aria-hidden="true"></i>
+                <a href="<?php echo BASE_URL; ?>services.php" class="lx2-link flex-shrink-0">
+                    <span>All services</span>
+                    <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
                 </a>
             </div>
 
-            <div class="lx-feature-rows lx-reveal">
-                <a href="<?php echo BASE_URL; ?>health-card.php" class="lx-feature-row">
-                    <span class="lx-feature-row-icon lx-ico-blue"><i class="fa-solid fa-id-card" aria-hidden="true"></i></span>
-                    <div>
-                        <h3>Family Health Card</h3>
-                        <p>Compact wallet-sized card carrying your member ID, basic identification, and QR link.</p>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>scanner.php" class="lx-feature-row">
-                    <span class="lx-feature-row-icon lx-ico-green"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></span>
-                    <div>
-                        <h3>QR Card Verification</h3>
-                        <p>Open the camera or choose a card image to check member status and validity quickly.</p>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>profile.php" class="lx-feature-row">
-                    <span class="lx-feature-row-icon lx-ico-teal"><i class="fa-solid fa-user-check" aria-hidden="true"></i></span>
-                    <div>
-                        <h3>Member Information</h3>
-                        <p>View organized profile identification, card validity details, and emergency contacts.</p>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-feature-row">
-                    <span class="lx-feature-row-icon lx-ico-amber"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
-                    <div>
-                        <h3>Appointment Requests</h3>
-                        <p>Submit a visit inquiry online. Appointments are confirmed directly by our team.</p>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>health-card.php#family-details" class="lx-feature-row">
-                    <span class="lx-feature-row-icon lx-ico-slate"><i class="fa-solid fa-people-roof" aria-hidden="true"></i></span>
-                    <div>
-                        <h3>Family Member Details</h3>
-                        <p>Keep spouse, children, and parent details linked under one primary health card record.</p>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>contact.php?request=support#inquiry" class="lx-feature-row">
-                    <span class="lx-feature-row-icon lx-ico-red"><i class="fa-solid fa-life-ring" aria-hidden="true"></i></span>
-                    <div>
-                        <h3>Customer Support</h3>
-                        <p>Reach our desk for enrollment guidance, card renewals, replacements, or profile updates.</p>
-                    </div>
-                </a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Why Choose Lurnixe Health -->
-    <section class="lx-section">
-        <div class="lx-container">
-            <div class="lx-split lx-reveal">
-                <div>
-                    <span class="lx-eyebrow">
-                        <i class="fa-solid fa-star" aria-hidden="true"></i>
-                        Why Lurnixe Health
-                    </span>
-                    <h2 class="lx-heading-lg">Designed Around Simplicity, Clarity, and Family Convenience</h2>
-                    <p class="lx-lead mb-4">
-                        Healthcare paperwork should not slow your family down. We focus on keeping essential card details easy to locate, readable on any phone, and supported by a real team when you need help.
-                    </p>
-                    <ul class="lx-checklist mb-0">
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Easy access to card information</strong> whenever you scan or check your profile.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Family-focused organization</strong> keeping linked dependent records together.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Convenient QR scanning</strong> via live camera or uploaded card image.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Mobile-friendly experience</strong> with large touch targets and fast navigation.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Simple enrollment process</strong> guided step by step by our administration desk.</span>
-                        </li>
-                        <li>
-                            <span class="lx-checklist-icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
-                            <span><strong>Accessible support</strong> for renewals, replacements, and profile corrections.</span>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="lx-phone-showcase" aria-label="Overview of mobile platform experience">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="fw-bold small text-uppercase" style="color: var(--lx-blue); letter-spacing: 0.05em;">Mobile-First Experience</span>
-                        <span class="badge rounded-pill" style="background: var(--lx-green-soft); color: var(--lx-green-dark); border: 1px solid var(--lx-green-border);">Built for Everyday Use</span>
-                    </div>
-                    <div class="lx-phone-card">
-                        <span class="lx-phone-card-icon lx-ico-green"><i class="fa-solid fa-camera" aria-hidden="true"></i></span>
+            <div class="lx2-service-list lx2-reveal">
+                <?php foreach ($home_services as $svc): ?>
+                    <a href="<?php echo htmlspecialchars(lx_safe_url($svc['cta_url'] ?? 'services.php')); ?>" class="lx2-service-row">
+                        <span class="lx2-service-row-ico"><i class="fa-solid <?php echo htmlspecialchars($svc['icon'] ?? 'fa-id-card'); ?>" aria-hidden="true"></i></span>
                         <div>
-                            <h4>Live Camera &amp; Gallery QR Scan</h4>
-                            <p>Scan a physical card directly or pick a saved QR photo from your phone.</p>
+                            <span class="lx2-service-row-cat"><?php echo htmlspecialchars($svc['category'] ?? 'Service'); ?></span>
+                            <h3><?php echo htmlspecialchars($svc['title']); ?></h3>
+                            <p><?php echo htmlspecialchars($svc['short_desc']); ?></p>
                         </div>
-                    </div>
-                    <div class="lx-phone-card">
-                        <span class="lx-phone-card-icon lx-ico-blue"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i></span>
-                        <div>
-                            <h4>Public-Safe Profile View</h4>
-                            <p>Shows member identification, validity status, and emergency contact while keeping private notes limited.</p>
-                        </div>
-                    </div>
-                    <div class="lx-phone-card">
-                        <span class="lx-phone-card-icon lx-ico-amber"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i></span>
-                        <div>
-                            <h4>Guided Inquiry Routing</h4>
-                            <p>Direct enrollment, appointment, replacement, and correction requests straight to our desk.</p>
-                        </div>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center pt-1">
-                        <span class="small text-muted">Works in Chrome, Safari &amp; desktop browsers.</span>
-                        <a href="<?php echo BASE_URL; ?>about.php" class="lx-text-link">About us <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i></a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- FAQ Section -->
-    <section class="lx-section lx-section-alt" id="faq">
-        <div class="lx-container">
-            <div class="lx-section-head is-center lx-reveal">
-                <span class="lx-eyebrow lx-eyebrow-blue">
-                    <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
-                    Common Questions
-                </span>
-                <h2 class="lx-heading-lg">Frequently Asked Questions</h2>
-                <p class="lx-lead mb-0">Straightforward answers about the Lurnixe Health Card and how to use this website.</p>
-            </div>
-
-            <div class="accordion lx-faq lx-reveal" id="homeFaqAccordion">
-                <div class="accordion-item lx-faq-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#hFaq1" aria-expanded="true" aria-controls="hFaq1">
-                            What is Lurnixe Health?
-                        </button>
-                    </h3>
-                    <div id="hFaq1" class="accordion-collapse collapse show" data-bs-parent="#homeFaqAccordion">
-                        <div class="accordion-body">
-                            Lurnixe Health is a digital family health card platform that pairs a physical wallet-sized card with a QR-linked member profile, helping families organize basic identification, linked family member records, and inquiry requests in one place.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item lx-faq-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hFaq2" aria-expanded="false" aria-controls="hFaq2">
-                            How do I apply for a health card?
-                        </button>
-                    </h3>
-                    <div id="hFaq2" class="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                        <div class="accordion-body">
-                            Visit our <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry">Health Card Enrollment form</a> and submit your contact details, or reach out directly via phone or WhatsApp. Our administration team will guide you through registration and issuing your LFC Member ID.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item lx-faq-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hFaq3" aria-expanded="false" aria-controls="hFaq3">
-                            How can I scan my health card?
-                        </button>
-                    </h3>
-                    <div id="hFaq3" class="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                        <div class="accordion-body">
-                            Tap the central <strong>Scan</strong> button in the mobile bar or open the <a href="<?php echo BASE_URL; ?>scanner.php">QR Scanner page</a>. You can point your device camera at the card&rsquo;s QR code or upload a saved photo of the QR code to open the member profile.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item lx-faq-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hFaq4" aria-expanded="false" aria-controls="hFaq4">
-                            How can I request an appointment?
-                        </button>
-                    </h3>
-                    <div id="hFaq4" class="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                        <div class="accordion-body">
-                            Use the <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry">Request Appointment form</a> to share your preferred timing and contact information. Submitting the form sends a request only&mdash;your appointment is confirmed once our team contacts you directly.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item lx-faq-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hFaq5" aria-expanded="false" aria-controls="hFaq5">
-                            What should I do if I lose my card?
-                        </button>
-                    </h3>
-                    <div id="hFaq5" class="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                        <div class="accordion-body">
-                            Let our support desk know right away through the <a href="<?php echo BASE_URL; ?>contact.php?request=replacement#inquiry">Card Replacement form</a> or by phone. An administrator can temporarily suspend the old card if needed and assist with issuing a replacement.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item lx-faq-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hFaq6" aria-expanded="false" aria-controls="hFaq6">
-                            How can I update my information?
-                        </button>
-                    </h3>
-                    <div id="hFaq6" class="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                        <div class="accordion-body">
-                            Submit a <a href="<?php echo BASE_URL; ?>contact.php?request=correction#inquiry">Profile Correction request</a> telling us which detail needs updating. For your privacy, please avoid placing sensitive medical information in the public form.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item lx-faq-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hFaq7" aria-expanded="false" aria-controls="hFaq7">
-                            How do I contact customer support?
-                        </button>
-                    </h3>
-                    <div id="hFaq7" class="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                        <div class="accordion-body">
-                            You can reach our team by phone, email, WhatsApp (when listed), or the online inquiry form on our <a href="<?php echo BASE_URL; ?>contact.php">Contact Us page</a>.
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Final Call To Action -->
-    <section class="lx-section">
-        <div class="lx-container lx-reveal">
-            <div class="lx-cta-band">
-                <span class="lx-eyebrow lx-eyebrow-light">
-                    <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
-                    Get Started
-                </span>
-                <h2>Take the Next Step for Your Family&rsquo;s Health.</h2>
-                <p>Send an enrollment request or speak with our support team to learn how the Lurnixe Family Health Card can simplify everyday access to your family&rsquo;s details.</p>
-                <div class="lx-cta-actions">
-                    <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry" class="lx-btn lx-btn-white">
-                        <i class="fa-solid fa-address-card" aria-hidden="true"></i>
-                        <span>Request Enrollment</span>
+                        <span class="lx2-service-row-arrow">
+                            <span><?php echo htmlspecialchars($svc['cta_label'] ?? 'Open'); ?></span>
+                            <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                        </span>
                     </a>
-                    <a href="<?php echo BASE_URL; ?>contact.php" class="lx-btn lx-btn-ghost-light">
-                        <i class="fa-solid fa-headset" aria-hidden="true"></i>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. How Enrollment & Verification Work -->
+    <section class="lx2-section lx2-section-soft">
+        <div class="lx2-wrap">
+            <div style="max-width: 600px;" class="mb-5 lx2-reveal">
+                <span class="lx2-kicker">How It Works</span>
+                <h2 class="lx2-h2 mb-0">Four clear steps from request to everyday use</h2>
+            </div>
+
+            <div class="lx2-process lx2-reveal">
+                <article class="lx2-process-step">
+                    <div class="lx2-step-idx">01</div>
+                    <h3>Request enrollment</h3>
+                    <p>Send a health card request online or contact our support desk by phone or WhatsApp.</p>
+                </article>
+                <article class="lx2-process-step">
+                    <div class="lx2-step-idx">02</div>
+                    <h3>Complete registration</h3>
+                    <p>Our team verifies and records the primary member alongside linked family details.</p>
+                </article>
+                <article class="lx2-process-step">
+                    <div class="lx2-step-idx">03</div>
+                    <h3>Receive your card</h3>
+                    <p>Your unique LFC Member ID, validity date, and CR80 card with QR code are issued.</p>
+                </article>
+                <article class="lx2-process-step">
+                    <div class="lx2-step-idx">04</div>
+                    <h3>Scan when needed</h3>
+                    <p>Check card status, validity, and emergency contact details from any smartphone camera.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. Family-Focused Experience -->
+    <section class="lx2-section">
+        <div class="lx2-wrap">
+            <div class="lx2-split is-reverse lx2-reveal">
+                <div class="lx2-photo">
+                    <img
+                        src="<?php echo BASE_URL; ?>assets/images/redesign/hero-family.jpg"
+                        srcset="<?php echo BASE_URL; ?>assets/images/redesign/hero-family-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/hero-family.jpg 1152w"
+                        sizes="(max-width: 991px) 100vw, 560px"
+                        width="1152"
+                        height="864"
+                        alt="Smiling Indian family standing together in a bright contemporary healthcare clinic"
+                        loading="lazy"
+                        decoding="async"
+                    >
+                </div>
+                <div>
+                    <span class="lx2-kicker">Family-First Approach</span>
+                    <h2 class="lx2-h2">Calm, clear healthcare organization for every generation.</h2>
+                    <p class="lx2-lead">
+                        Whether you are managing cards for young children, a spouse, or elderly parents, keeping information readable and accessible matters more than complex dashboards.
+                    </p>
+                    <ul class="lx2-checklist">
+                        <li><i class="fa-solid fa-check" aria-hidden="true"></i><span>Simple, legible layout tailored for both mobile browsers and desktop screens.</span></li>
+                        <li><i class="fa-solid fa-check" aria-hidden="true"></i><span>Sensitive notes remain limited on public QR scans for better privacy.</span></li>
+                        <li><i class="fa-solid fa-check" aria-hidden="true"></i><span>Dedicated support routes for renewals, replacements, and profile corrections.</span></li>
+                    </ul>
+                    <a href="<?php echo BASE_URL; ?>about.php" class="lx2-link">
+                        <span>Read our story</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 7. Frequently Asked Questions (Dynamic from CMS) -->
+    <?php if (!empty($home_faqs)): ?>
+    <section class="lx2-section lx2-section-soft" id="faq">
+        <div class="lx2-wrap">
+            <div class="text-center mx-auto mb-4 lx2-reveal" style="max-width: 620px;">
+                <span class="lx2-kicker">Questions</span>
+                <h2 class="lx2-h2">Frequently Asked Questions</h2>
+                <p class="lx2-lead mb-0">Clear answers about enrollment, scanning, requests, and updates.</p>
+            </div>
+
+            <div class="accordion lx2-faq lx2-reveal" id="lx2HomeFaq">
+                <?php foreach ($home_faqs as $idx => $faq):
+                    $fid = 'lx2hf_' . $idx;
+                    $open = ($idx === 0);
+                ?>
+                    <div class="accordion-item">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button<?php echo $open ? '' : ' collapsed'; ?>" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $fid; ?>" aria-expanded="<?php echo $open ? 'true' : 'false'; ?>" aria-controls="<?php echo $fid; ?>">
+                                <?php echo htmlspecialchars($faq['question']); ?>
+                            </button>
+                        </h3>
+                        <div id="<?php echo $fid; ?>" class="accordion-collapse collapse<?php echo $open ? ' show' : ''; ?>" data-bs-parent="#lx2HomeFaq">
+                            <div class="accordion-body">
+                                <?php echo nl2br(htmlspecialchars($faq['answer'])); ?>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <!-- 8. High-Contrast Closing Call to Action -->
+    <section class="lx2-cta">
+        <div class="lx2-wrap">
+            <div class="lx2-cta-grid lx2-reveal">
+                <div class="lx2-cta-copy">
+                    <span class="lx2-kicker">Get Started</span>
+                    <h2 class="lx2-h2 mb-3"><?php echo htmlspecialchars($final_cta_heading); ?></h2>
+                    <p class="mb-0"><?php echo htmlspecialchars($final_cta_desc); ?></p>
+                </div>
+                <div class="lx2-cta-actions">
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry" class="lx2-btn lx2-btn-white">
+                        <span>Request Enrollment</span>
+                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                    </a>
+                    <a href="<?php echo BASE_URL; ?>contact.php" class="lx2-btn lx2-btn-outline-light">
                         <span>Contact Our Team</span>
                     </a>
                 </div>
@@ -547,6 +312,4 @@ require_once __DIR__ . '/includes/header.php';
     </section>
 </main>
 
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

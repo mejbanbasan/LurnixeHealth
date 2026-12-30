@@ -1,424 +1,324 @@
 <?php
 /**
- * Lurnixe Health Card System - Add Member Form
- * June 2026
+ * Lurnixe Health - 6-Step Member Registration Wizard (Phase 2)
+ * Preserves existing admin/ajax/add-member.php backend endpoint.
  */
-$page_title = "Register Member";
+$page_title = "Add Member";
 require_once __DIR__ . '/includes/header.php';
-
 $csrf = get_csrf_token();
-$today = date('Y-m-d');
+$settings = lx_get_settings($pdo);
+$default_years = max(1, min(5, intval($settings['card_default_validity_years'] ?? 1)));
 ?>
 
-<div class="row mb-4">
-    <div class="col-12">
-        <h2 class="text-dark fw-bold font-heading">New Member Registration</h2>
-        <p class="text-muted small">Register a new family card profile and generate a QR code.</p>
+<div class="adm-page-head">
+    <div>
+        <h1>Register New Member</h1>
+        <p>Guided 6-step enrollment workflow with photo preview, family linking, and instant card generation.</p>
     </div>
+    <a href="members.php" class="adm-shortcut"><i class="fa-solid fa-arrow-left"></i> Back to Members</a>
 </div>
 
-<form id="addMemberForm" method="POST" enctype="multipart/form-data" class="needs-validation" novalidate>
-    <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-    
-    <div class="row g-4">
-        <!-- 1. Personal & Contact Information -->
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
-                <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2"><i class="fa-solid fa-user-check me-2"></i> Personal Information</h5>
-                
-                <div class="row g-3">
-                    <!-- Name -->
-                    <div class="col-md-6">
-                        <label for="name" class="form-label small fw-bold">Full Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="name" name="name" required placeholder="Enter member full name">
-                        <div class="invalid-feedback">Please enter the member's full name.</div>
-                    </div>
-                    
-                    <!-- Gender -->
-                    <div class="col-md-6">
-                        <label for="gender" class="form-label small fw-bold">Gender <span class="text-danger">*</span></label>
-                        <select class="form-select rounded-2" id="gender" name="gender" required>
-                            <option value="">Select Gender</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="Other">Other</option>
-                        </select>
-                        <div class="invalid-feedback">Please select the gender.</div>
-                    </div>
-                    
-                    <!-- DOB -->
-                    <div class="col-md-6">
-                        <label for="dob" class="form-label small fw-bold">Date of Birth <span class="text-danger">*</span></label>
-                        <input type="date" class="form-control rounded-2" id="dob" name="dob" required max="<?php echo $today; ?>">
-                        <div class="invalid-feedback">Please select the date of birth.</div>
-                    </div>
-                    
-                    <!-- Age (Auto-calculated) -->
-                    <div class="col-md-6">
-                        <label for="age" class="form-label small fw-bold">Age (Years)</label>
-                        <input type="number" class="form-control rounded-2 bg-light" id="age" name="age" readonly value="0">
-                    </div>
-                    
-                    <!-- Mobile -->
-                    <div class="col-md-6">
-                        <label for="mobile" class="form-label small fw-bold">Mobile Number <span class="text-danger">*</span></label>
-                        <input type="tel" class="form-control rounded-2" id="mobile" name="mobile" required placeholder="Enter 10-digit mobile number" pattern="[0-9]{10}">
-                        <div class="invalid-feedback">Please enter a valid 10-digit mobile number.</div>
-                    </div>
-                    
-                    <!-- Alt Mobile -->
-                    <div class="col-md-6">
-                        <label for="alt_mobile" class="form-label small fw-bold">Alternate Mobile Number</label>
-                        <input type="tel" class="form-control rounded-2" id="alt_mobile" name="alt_mobile" placeholder="Enter alternate mobile number" pattern="[0-9]{10}">
-                    </div>
-                    
-                    <!-- Email -->
-                    <div class="col-12">
-                        <label for="email" class="form-label small fw-bold">Email Address</label>
-                        <input type="email" class="form-control rounded-2" id="email" name="email" placeholder="name@domain.com">
-                    </div>
-                    
-                    <!-- Address Line 1 -->
-                    <div class="col-12">
-                        <label for="address_line1" class="form-label small fw-bold">Address Line 1 <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="address_line1" name="address_line1" required placeholder="Street address, building name, flat number">
-                        <div class="invalid-feedback">Please enter the address.</div>
-                    </div>
-                    
-                    <!-- Address Line 2 -->
-                    <div class="col-12">
-                        <label for="address_line2" class="form-label small fw-bold">Address Line 2</label>
-                        <input type="text" class="form-control rounded-2" id="address_line2" name="address_line2" placeholder="Apartment, suite, unit, landmark">
-                    </div>
-                    
-                    <!-- City -->
-                    <div class="col-md-4">
-                        <label for="city" class="form-label small fw-bold">City <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="city" name="city" required placeholder="City">
-                        <div class="invalid-feedback">Please specify the city.</div>
-                    </div>
-                    
-                    <!-- State -->
-                    <div class="col-md-4">
-                        <label for="state" class="form-label small fw-bold">State <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="state" name="state" required placeholder="State">
-                        <div class="invalid-feedback">Please specify the state.</div>
-                    </div>
-                    
-                    <!-- Pincode -->
-                    <div class="col-md-4">
-                        <label for="pincode" class="form-label small fw-bold">PIN Code <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="pincode" name="pincode" required placeholder="ZIP / PIN Code" pattern="[0-9]{5,6}">
-                        <div class="invalid-feedback">Please enter a valid PIN Code.</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- 2. Photo Upload & Card Settings Sidebar -->
-        <div class="col-lg-4">
-            <div class="row g-4">
-                <!-- Photo Upload Box -->
-                <div class="col-12">
-                    <div class="card border-0 shadow-sm rounded-3 p-4">
-                        <h5 class="text-primary fw-bold mb-3 font-heading border-bottom pb-2"><i class="fa-solid fa-camera me-2"></i> Photo Upload</h5>
-                        <div class="text-center py-2">
-                            <div class="bg-light rounded border mx-auto mb-3 d-flex align-items-center justify-content-center text-muted" id="photoPreviewContainer" style="width: 140px; height: 160px; overflow: hidden;">
-                                <i class="fa-solid fa-user-plus fs-1"></i>
-                            </div>
-                            <label class="btn btn-outline-primary btn-sm rounded-pill px-4" for="photo">
-                                <i class="fa-solid fa-upload me-1"></i> Choose File
-                            </label>
-                            <input type="file" class="form-control d-none" id="photo" name="photo" accept="image/jpeg, image/png">
-                            <p class="text-muted small mt-2 mb-0" style="font-size: 0.75rem;">JPG/PNG formats only. Max size 2MB.</p>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Card Validity Setting -->
-                <div class="col-12">
-                    <div class="card border-0 shadow-sm rounded-3 p-4">
-                        <h5 class="text-primary fw-bold mb-3 font-heading border-bottom pb-2"><i class="fa-solid fa-sliders me-2"></i> Card Settings</h5>
-                        
-                        <div class="mb-3">
-                            <label for="validity" class="form-label small fw-bold">Card Validity <span class="text-danger">*</span></label>
-                            <select class="form-select rounded-2" id="validity" name="validity" required>
-                                <option value="1">1 Year Validity</option>
-                                <option value="2">2 Years Validity</option>
-                                <option value="3">3 Years Validity</option>
-                            </select>
-                        </div>
-                        
-                        <div class="mb-3">
-                            <label for="validity_date" class="form-label small fw-bold">Card Expiration Date</label>
-                            <input type="date" class="form-control rounded-2 bg-light" id="validity_date" name="validity_date" readonly value="<?php echo date('Y-m-d', strtotime('+1 year')); ?>">
-                        </div>
-                        
-                        <div class="mb-2">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="payment_status" name="payment_status" value="1">
-                                <label class="form-check-label small fw-bold text-dark" for="payment_status">
-                                    Payment Confirmed
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- 3. Health & Medical Information -->
-        <div class="col-12">
-            <div class="card border-0 shadow-sm rounded-3 p-4">
-                <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2"><i class="fa-solid fa-notes-medical me-2"></i> Medical Information</h5>
-                <div class="row g-3">
-                    <!-- Blood Group -->
-                    <div class="col-md-3">
-                        <label for="blood_group" class="form-label small fw-bold">Blood Group <span class="text-danger">*</span></label>
-                        <select class="form-select rounded-2" id="blood_group" name="blood_group" required>
-                            <option value="">Select Group</option>
-                            <option value="A+">A+</option>
-                            <option value="A-">A-</option>
-                            <option value="B+">B+</option>
-                            <option value="B-">B-</option>
-                            <option value="O+">O+</option>
-                            <option value="O-">O-</option>
-                            <option value="AB+">AB+</option>
-                            <option value="AB-">AB-</option>
-                        </select>
-                        <div class="invalid-feedback">Please select the blood group.</div>
-                    </div>
-                    
-                    <!-- Emergency Name -->
-                    <div class="col-md-4">
-                        <label for="emergency_name" class="form-label small fw-bold">Emergency Contact Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="emergency_name" name="emergency_name" required placeholder="Name of relative">
-                        <div class="invalid-feedback">Please specify an emergency contact person.</div>
-                    </div>
-                    
-                    <!-- Emergency Mobile -->
-                    <div class="col-md-5">
-                        <label for="emergency_mobile" class="form-label small fw-bold">Emergency Contact Number <span class="text-danger">*</span></label>
-                        <input type="tel" class="form-control rounded-2" id="emergency_mobile" name="emergency_mobile" required placeholder="10-digit number" pattern="[0-9]{10}">
-                        <div class="invalid-feedback">Please enter a valid 10-digit number.</div>
-                    </div>
-                    
-                    <!-- Allergies -->
-                    <div class="col-md-6">
-                        <label for="allergies" class="form-label small fw-bold">Known Allergies</label>
-                        <textarea class="form-control rounded-2" id="allergies" name="allergies" rows="3" placeholder="Food allergies, drug reaction details, etc."></textarea>
-                    </div>
-                    
-                    <!-- Medical Conditions -->
-                    <div class="col-md-6">
-                        <label for="health_info" class="form-label small fw-bold">Existing Medical Conditions</label>
-                        <textarea class="form-control rounded-2" id="health_info" name="health_info" rows="3" placeholder="Diabetes, Hypertension, Heart condition log details..."></textarea>
-                    </div>
-                </div>
-            </div>
-        </div>
+<!-- 6-Step Progress Stepper -->
+<div class="adm-stepper" role="tablist" aria-label="Registration steps">
+    <button type="button" class="adm-step-tab is-active" data-step-go="1"><span class="num">1</span><span>Personal</span></button>
+    <button type="button" class="adm-step-tab" data-step-go="2"><span class="num">2</span><span>Address</span></button>
+    <button type="button" class="adm-step-tab" data-step-go="3"><span class="num">3</span><span>Health</span></button>
+    <button type="button" class="adm-step-tab" data-step-go="4"><span class="num">4</span><span>Family</span></button>
+    <button type="button" class="adm-step-tab" data-step-go="5"><span class="num">5</span><span>Membership</span></button>
+    <button type="button" class="adm-step-tab" data-step-go="6"><span class="num">6</span><span>Review</span></button>
+</div>
 
-        <!-- 4. Family Members Repeatable Section -->
-        <div class="col-12">
-            <div class="card border-0 shadow-sm rounded-3 p-4">
-                <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
-                    <h5 class="text-primary fw-bold mb-0 font-heading"><i class="fa-solid fa-people-roof me-2"></i> Linked Family Members <span class="text-muted small">(Optional)</span></h5>
-                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="addFamilyRowBtn">
-                        <i class="fa-solid fa-plus me-1"></i> Add Dependent
-                    </button>
+<div class="table-card">
+    <form id="addMemberWizard" enctype="multipart/form-data" novalidate>
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>">
+
+        <!-- STEP 1: Personal -->
+        <section class="wiz-pane" data-step="1">
+            <h2 class="fs-5 fw-bold mb-3">Step 1 — Personal Information</h2>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Full Name <span class="text-danger">*</span></label>
+                    <input type="text" name="name" id="w_name" class="form-control" required placeholder="e.g. Aarav Rajesh Sharma">
                 </div>
-                
-                <div class="table-responsive">
-                    <table class="table table-bordered align-middle" id="familyTable">
-                        <thead class="bg-light">
-                            <tr class="small fw-bold">
-                                <th>Name</th>
-                                <th style="width: 200px;">Relation</th>
-                                <th style="width: 200px;">Date of Birth</th>
-                                <th style="width: 150px;">Blood Group</th>
-                                <th style="width: 80px;" class="text-center">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="familyTableBody">
-                            <tr id="emptyFamilyRow">
-                                <td colspan="5" class="text-center text-muted py-3 small">No family members linked yet. Click "Add Dependent" to add rows.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Form Submission Button -->
-        <div class="col-12 text-end mt-4 mb-5">
-            <a href="members.php" class="btn btn-outline-secondary rounded-pill px-5 me-2">Cancel</a>
-            <button type="submit" class="btn btn-success rounded-pill px-5">
-                <i class="fa-solid fa-floppy-disk me-2"></i> Save Profile
-            </button>
-        </div>
-    </div>
-</form>
-
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
-
-<!-- Custom javascript for front end form logic -->
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    // 1. Auto calculate age based on Date of Birth selection
-    $('#dob').on('change', function() {
-        const dobVal = $(this).val();
-        if (dobVal) {
-            const birthDate = new Date(dobVal);
-            const today = new Date();
-            let age = today.getFullYear() - birthDate.getFullYear();
-            const m = today.getMonth() - birthDate.getMonth();
-            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-                age--;
-            }
-            $('#age').val(age >= 0 ? age : 0);
-        }
-    });
-
-    // 2. Auto calculate validity expiration date
-    $('#validity').on('change', function() {
-        const years = parseInt($(this).val());
-        const start = new Date();
-        start.setFullYear(start.getFullYear() + years);
-        
-        const yyyy = start.getFullYear();
-        let mm = start.getMonth() + 1; // Months start at 0
-        let dd = start.getDate();
-        
-        if (mm < 10) mm = '0' + mm;
-        if (dd < 10) dd = '0' + dd;
-        
-        $('#validity_date').val(`${yyyy}-${mm}-${dd}`);
-    });
-
-    // 3. Photo Upload file preview handling
-    $('#photo').on('change', function() {
-        const file = this.files[0];
-        if (file) {
-            // Check file size (max 2MB)
-            if (file.size > 2 * 1024 * 1024) {
-                Swal.fire('Error', 'Image size exceeds 2MB limit.', 'error');
-                this.value = '';
-                return;
-            }
-            
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                $('#photoPreviewContainer').html(`<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;">`);
-            }
-            reader.readAsDataURL(file);
-        }
-    });
-
-    // 4. Repeatable Family Members Rows handler
-    let familyRowIndex = 0;
-    $('#addFamilyRowBtn').click(function() {
-        // Remove empty row indicator
-        $('#emptyFamilyRow').hide();
-        
-        familyRowIndex++;
-        const rowHtml = `
-            <tr class="family-row" id="famRow_${familyRowIndex}">
-                <td>
-                    <input type="text" class="form-control form-control-sm rounded-2" name="family[${familyRowIndex}][name]" required placeholder="Enter full name">
-                </td>
-                <td>
-                    <select class="form-select form-select-sm rounded-2" name="family[${familyRowIndex}][relation]" required>
-                        <option value="">Select Relation</option>
-                        <option value="Spouse">Spouse</option>
-                        <option value="Son">Son</option>
-                        <option value="Daughter">Daughter</option>
-                        <option value="Father">Father</option>
-                        <option value="Mother">Mother</option>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Gender <span class="text-danger">*</span></label>
+                    <select name="gender" id="w_gender" class="form-select" required>
+                        <option value="">Select</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
                         <option value="Other">Other</option>
                     </select>
-                </td>
-                <td>
-                    <input type="date" class="form-control form-control-sm rounded-2" name="family[${familyRowIndex}][dob]" required max="<?php echo $today; ?>">
-                </td>
-                <td>
-                    <select class="form-select form-select-sm rounded-2" name="family[${familyRowIndex}][blood_group]" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Date of Birth <span class="text-danger">*</span></label>
+                    <input type="date" name="dob" id="w_dob" class="form-control" required>
+                    <div class="form-text" id="w_age_out">Age calculated automatically.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Mobile Number <span class="text-danger">*</span></label>
+                    <input type="tel" name="mobile" id="w_mobile" class="form-control" maxlength="10" pattern="[0-9]{10}" required placeholder="10-digit number">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Alternate Mobile</label>
+                    <input type="tel" name="alt_mobile" id="w_alt_mobile" class="form-control" maxlength="10" placeholder="Optional 10-digit number">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Email Address</label>
+                    <input type="email" name="email" id="w_email" class="form-control" placeholder="name@example.com">
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label small fw-bold">Member Photograph (JPG/PNG, max 2MB)</label>
+                    <input type="file" name="photo" id="w_photo" class="form-control" accept="image/jpeg,image/png">
+                    <div class="form-text">Portrait photo recommended for best CR80 card alignment.</div>
+                </div>
+                <div class="col-md-4 d-flex align-items-center gap-3">
+                    <div id="w_photo_preview" style="width:72px;height:82px;border-radius:10px;border:1.5px dashed #b9ccd5;background:#f7fafb;display:grid;place-items:center;overflow:hidden;color:#506873;">
+                        <i class="fa-solid fa-user fs-4"></i>
+                    </div>
+                    <span class="small text-muted">Live photo preview</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 2: Address -->
+        <section class="wiz-pane d-none" data-step="2">
+            <h2 class="fs-5 fw-bold mb-3">Step 2 — Address Information</h2>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Address Line 1 <span class="text-danger">*</span></label>
+                    <input type="text" name="address_line1" id="w_addr1" class="form-control" required placeholder="House / Street / Locality">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Address Line 2</label>
+                    <input type="text" name="address_line2" id="w_addr2" class="form-control" placeholder="Landmark (optional)">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">City <span class="text-danger">*</span></label>
+                    <input type="text" name="city" id="w_city" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">State <span class="text-danger">*</span></label>
+                    <input type="text" name="state" id="w_state" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Postal / PIN Code <span class="text-danger">*</span></label>
+                    <input type="text" name="pincode" id="w_pincode" class="form-control" maxlength="10" required>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 3: Health -->
+        <section class="wiz-pane d-none" data-step="3">
+            <h2 class="fs-5 fw-bold mb-3">Step 3 — Health &amp; Emergency Contact</h2>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Blood Group <span class="text-danger">*</span></label>
+                    <select name="blood_group" id="w_blood" class="form-select" required>
                         <option value="">Select</option>
-                        <option value="A+">A+</option>
-                        <option value="A-">A-</option>
-                        <option value="B+">B+</option>
-                        <option value="B-">B-</option>
-                        <option value="O+">O+</option>
-                        <option value="O-">O-</option>
-                        <option value="AB+">AB+</option>
-                        <option value="AB-">AB-</option>
+                        <?php foreach (['A+','A-','B+','B-','O+','O-','AB+','AB-'] as $bg): ?>
+                            <option value="<?php echo $bg; ?>"><?php echo $bg; ?></option>
+                        <?php endforeach; ?>
                     </select>
-                </td>
-                <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-danger border-0 rounded-circle remove-family-row-btn" data-row-id="famRow_${familyRowIndex}">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </td>
-            </tr>
-        `;
-        $('#familyTableBody').append(rowHtml);
-    });
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Emergency Contact Name <span class="text-danger">*</span></label>
+                    <input type="text" name="emergency_name" id="w_ename" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Emergency Phone <span class="text-danger">*</span></label>
+                    <input type="tel" name="emergency_mobile" id="w_emob" class="form-control" maxlength="10" pattern="[0-9]{10}" required placeholder="10-digit number">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Allergies (optional)</label>
+                    <textarea name="allergies" id="w_allergies" class="form-control" rows="2" placeholder="Known allergies if provided"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Relevant Health Information (optional)</label>
+                    <textarea name="health_info" id="w_hinfo" class="form-control" rows="2" placeholder="Conditions or notes"></textarea>
+                </div>
+            </div>
+        </section>
 
-    // Remove Family member row
-    $(document).on('click', '.remove-family-row-btn', function() {
-        const rowId = $(this).data('row-id');
-        $(`#${rowId}`).remove();
-        
-        // Show empty row indicator if all removed
-        if ($('#familyTableBody tr.family-row').length === 0) {
-            $('#emptyFamilyRow').show();
-        }
-    });
+        <!-- STEP 4: Family Members -->
+        <section class="wiz-pane d-none" data-step="4">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div>
+                    <h2 class="fs-5 fw-bold mb-0">Step 4 — Linked Family Members</h2>
+                    <p class="small text-muted mb-0">Optional: add spouse, children, or parents under this primary card.</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="addFamilyRowBtn"><i class="fa-solid fa-plus me-1"></i> Add Family Member</button>
+            </div>
+            <div id="familyRows" class="d-grid gap-2"></div>
+            <p class="small text-muted mt-2 mb-0" id="familyEmptyNote">No family members added yet. You can skip this step or add dependents later from Edit Member.</p>
+        </section>
 
-    // 5. AJAX Form submit handler
-    $('#addMemberForm').submit(function(e) {
-        e.preventDefault();
-        
-        const form = this;
-        if (!form.checkValidity()) {
-            form.classList.add('was-validated');
-            return;
-        }
-        
-        const formData = new FormData(form);
-        showLoader();
-        
-        $.ajax({
-            url: '<?php echo BASE_URL; ?>admin/ajax/add-member.php',
-            type: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            dataType: 'json',
-            success: function(response) {
-                hideLoader();
-                if (response.success) {
-                    Swal.fire({
-                        title: 'Success!',
-                        text: response.message,
-                        icon: 'success',
-                        confirmButtonColor: '#27AE60',
-                        confirmButtonText: 'OK'
-                    }).then((result) => {
-                        // Open Card PDF download in a new tab
-                        window.open(`generate-card.php?id=${response.member_id}`, '_blank');
-                        // Redirect current window to members list
-                        window.location.href = 'members.php';
-                    });
-                } else {
-                    Swal.fire('Error', response.message, 'error');
-                }
-            },
-            error: function(xhr, status, error) {
-                hideLoader();
-                console.error("AJAX Error Details: Status=" + status + ", Error=" + error + ", Response=" + xhr.responseText);
-                Swal.fire('Error', 'Server connection failure.', 'error');
-            }
+        <!-- STEP 5: Membership -->
+        <section class="wiz-pane d-none" data-step="5">
+            <h2 class="fs-5 fw-bold mb-3">Step 5 — Membership Details</h2>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Member ID</label>
+                    <input type="text" class="form-control bg-light" value="Auto-generated on save (LFC...)" readonly>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Validity Duration</label>
+                    <select name="validity" id="w_validity" class="form-select">
+                        <?php for ($y = 1; $y <= 5; $y++): ?>
+                            <option value="<?php echo $y; ?>" <?php echo $default_years === $y ? 'selected' : ''; ?>><?php echo $y; ?> Year<?php echo $y > 1 ? 's' : ''; ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Payment Status</label>
+                    <div class="form-check form-switch mt-2">
+                        <input class="form-check-input" type="checkbox" id="w_paid" name="payment_status" checked>
+                        <label class="form-check-label small fw-semibold" for="w_paid">Payment Received</label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 6: Review & Save -->
+        <section class="wiz-pane d-none" data-step="6">
+            <h2 class="fs-5 fw-bold mb-3">Step 6 — Review &amp; Save</h2>
+            <div id="wizSummary" class="p-3 rounded-3 border bg-light small mb-3"></div>
+            <div id="wizError" class="alert alert-danger d-none"></div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-success px-4 fw-semibold" data-after="members"><i class="fa-solid fa-check me-1"></i> Save Member</button>
+                <button type="submit" class="btn btn-primary px-4 fw-semibold" data-after="card"><i class="fa-solid fa-id-card me-1"></i> Save &amp; Preview Card</button>
+            </div>
+        </section>
+
+        <!-- Wizard Controls -->
+        <div class="d-flex justify-content-between align-items-center pt-4 mt-4 border-top">
+            <button type="button" class="btn btn-outline-secondary" id="wizPrev" disabled><i class="fa-solid fa-arrow-left me-1"></i> Previous</button>
+            <span class="small text-muted fw-semibold" id="wizCounter">Step 1 of 6</span>
+            <button type="button" class="btn btn-primary" id="wizNext">Next <i class="fa-solid fa-arrow-right ms-1"></i></button>
+        </div>
+    </form>
+</div>
+
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    let step = 1;
+    let famIdx = 0;
+    let afterSave = 'members';
+    const panes = document.querySelectorAll('.wiz-pane');
+    const tabs = document.querySelectorAll('[data-step-go]');
+    const prevBtn = document.getElementById('wizPrev');
+    const nextBtn = document.getElementById('wizNext');
+    const counter = document.getElementById('wizCounter');
+
+    function showStep(n) {
+        step = Math.max(1, Math.min(6, n));
+        panes.forEach(p => p.classList.toggle('d-none', Number(p.dataset.step) !== step));
+        tabs.forEach(t => {
+            const s = Number(t.dataset.stepGo);
+            t.classList.toggle('is-active', s === step);
+            t.classList.toggle('is-done', s < step);
         });
+        prevBtn.disabled = step === 1;
+        nextBtn.classList.toggle('d-none', step === 6);
+        counter.textContent = 'Step ' + step + ' of 6';
+        if (step === 6) renderSummary();
+    }
+
+    function renderSummary() {
+        const g = id => (document.getElementById(id)?.value || '').trim() || '—';
+        const famCnt = document.querySelectorAll('#familyRows .fam-row').length;
+        document.getElementById('wizSummary').innerHTML = `
+            <div class="row g-2">
+                <div class="col-md-4"><strong>Name:</strong> ${esc(g('w_name'))}</div>
+                <div class="col-md-4"><strong>Mobile:</strong> ${esc(g('w_mobile'))}</div>
+                <div class="col-md-4"><strong>DOB / Gender:</strong> ${esc(g('w_dob'))} (${esc(g('w_gender'))})</div>
+                <div class="col-md-4"><strong>Blood Group:</strong> ${esc(g('w_blood'))}</div>
+                <div class="col-md-4"><strong>Emergency:</strong> ${esc(g('w_ename'))} (${esc(g('w_emob'))})</div>
+                <div class="col-md-4"><strong>Validity:</strong> ${esc(g('w_validity'))} year(s)</div>
+                <div class="col-md-8"><strong>Address:</strong> ${esc(g('w_addr1'))}, ${esc(g('w_city'))}, ${esc(g('w_state'))} ${esc(g('w_pincode'))}</div>
+                <div class="col-md-4"><strong>Family Members:</strong> ${famCnt}</div>
+            </div>`;
+    }
+    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    tabs.forEach(t => t.addEventListener('click', () => showStep(Number(t.dataset.stepGo))));
+    prevBtn.addEventListener('click', () => showStep(step - 1));
+    nextBtn.addEventListener('click', () => {
+        const curPane = document.querySelector('.wiz-pane[data-step="' + step + '"]');
+        const reqs = curPane.querySelectorAll('[required]');
+        for (const el of reqs) {
+            if (!el.checkValidity()) { el.reportValidity(); return; }
+        }
+        showStep(step + 1);
+    });
+
+    // Auto age calculation
+    document.getElementById('w_dob').addEventListener('change', function () {
+        if (!this.value) return;
+        const d = new Date(this.value), now = new Date();
+        let age = now.getFullYear() - d.getFullYear();
+        const m = now.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+        document.getElementById('w_age_out').textContent = age >= 0 ? 'Calculated age: ' + age + ' years' : 'Check date of birth';
+    });
+
+    // Photo preview
+    document.getElementById('w_photo').addEventListener('change', function () {
+        const file = this.files[0];
+        const box = document.getElementById('w_photo_preview');
+        if (!file) { box.innerHTML = '<i class="fa-solid fa-user fs-4"></i>'; return; }
+        if (file.size > 2 * 1024 * 1024) { alert('Photo must be 2MB or smaller.'); this.value = ''; return; }
+        const r = new FileReader();
+        r.onload = e => { box.innerHTML = '<img src="' + e.target.result + '" style="width:100%;height:100%;object-fit:cover;">'; };
+        r.readAsDataURL(file);
+    });
+
+    // Family rows
+    document.getElementById('addFamilyRowBtn').addEventListener('click', function () {
+        const idx = famIdx++;
+        const row = document.createElement('div');
+        row.className = 'fam-row row g-2 align-items-end p-2 border rounded-3 bg-light';
+        row.innerHTML = `
+            <div class="col-md-4"><label class="form-label small fw-bold mb-1">Name</label><input type="text" name="family[${idx}][name]" class="form-control form-control-sm" required></div>
+            <div class="col-md-3"><label class="form-label small fw-bold mb-1">Relation</label><input type="text" name="family[${idx}][relation]" class="form-control form-control-sm" placeholder="Spouse / Child" required></div>
+            <div class="col-md-2"><label class="form-label small fw-bold mb-1">DOB</label><input type="date" name="family[${idx}][dob]" class="form-control form-control-sm" required></div>
+            <div class="col-md-2"><label class="form-label small fw-bold mb-1">Blood</label><select name="family[${idx}][blood_group]" class="form-select form-select-sm"><option>O+</option><option>A+</option><option>B+</option><option>AB+</option><option>O-</option><option>A-</option><option>B-</option><option>AB-</option></select></div>
+            <div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger w-100 rm-fam"><i class="fa-solid fa-xmark"></i></button></div>`;
+        row.querySelector('.rm-fam').addEventListener('click', () => {
+            row.remove();
+            document.getElementById('familyEmptyNote').classList.toggle('d-none', document.querySelectorAll('#familyRows .fam-row').length > 0);
+        });
+        document.getElementById('familyRows').appendChild(row);
+        document.getElementById('familyEmptyNote').classList.add('d-none');
+    });
+
+    document.querySelectorAll('button[data-after]').forEach(b => b.addEventListener('click', () => { afterSave = b.dataset.after; }));
+
+    document.getElementById('addMemberWizard').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const errBox = document.getElementById('wizError');
+        errBox.classList.add('d-none');
+        const fd = new FormData(this);
+        if (typeof showLoader === 'function') showLoader();
+        try {
+            const res = await fetch('ajax/add-member.php', { method: 'POST', body: fd });
+            const json = await res.json();
+            if (typeof hideLoader === 'function') hideLoader();
+            if (json.success) {
+                if (afterSave === 'card' && json.member_id) {
+                    window.location.href = 'generate-card.php?id=' + encodeURIComponent(json.member_id);
+                } else {
+                    window.location.href = 'members.php?success=1';
+                }
+            } else {
+                errBox.textContent = json.message || 'Could not save member.';
+                errBox.classList.remove('d-none');
+            }
+        } catch (err) {
+            if (typeof hideLoader === 'function') hideLoader();
+            errBox.textContent = 'Request failed. Please check fields and try again.';
+            errBox.classList.remove('d-none');
+        }
     });
 });
 </script>

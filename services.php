@@ -1,60 +1,58 @@
 <?php
 /**
- * Lurnixe Health - Services Page
+ * Lurnixe Health — Dynamic Services Discovery Page (Phase 2)
+ * Services are managed from Admin → Website Management → Services.
  */
 $page_title = "Services";
-$page_description = "Explore available Lurnixe Health services including family health cards, QR verification, digital member profiles, appointment requests, and dedicated support.";
-$use_redesign_assets = true;
+$page_description = "Explore verified Lurnixe Health services including family health cards, QR verification, member profiles, appointment requests, and support.";
+$use_v2_assets = true;
 $page_og_image_rel = 'assets/images/redesign/services-consultation.jpg';
 require_once __DIR__ . '/includes/header.php';
+
+$all_services = lx_get_services($pdo, true, false);
+$categories = [];
+foreach ($all_services as $s) {
+    $cat = trim((string)($s['category'] ?? 'General'));
+    if ($cat !== '' && !in_array($cat, $categories, true)) {
+        $categories[] = $cat;
+    }
+}
 $svc_phone = trim($settings['contact_phone'] ?? '');
 $svc_tel = preg_replace('/[^0-9+]/', '', $svc_phone);
 $svc_whatsapp = preg_replace('/[^0-9]/', '', $settings['contact_whatsapp'] ?? '');
 ?>
 
 <main id="mainContent">
-    <!-- Services Hero -->
-    <section class="lx-subhero">
-        <div class="lx-container">
-            <div class="lx-subhero-grid">
+    <section class="lx2-subhero">
+        <div class="lx2-wrap">
+            <div class="lx2-split">
                 <div>
                     <nav aria-label="Breadcrumb">
-                        <ol class="lx-breadcrumb">
+                        <ol class="lx2-crumb">
                             <li><a href="<?php echo BASE_URL; ?>index.php">Home</a></li>
-                            <li class="sep" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></li>
+                            <li aria-hidden="true">/</li>
                             <li aria-current="page">Services</li>
                         </ol>
                     </nav>
-                    <span class="lx-eyebrow">
-                        <i class="fa-solid fa-hand-holding-medical" aria-hidden="true"></i>
-                        Available Services
-                    </span>
-                    <h1 class="lx-subhero-title">
-                        Practical Healthcare Services, <span class="lx-text-accent">Organized Simply.</span>
-                    </h1>
-                    <p class="lx-lead mb-4">
-                        Discover the real, working tools available through Lurnixe Health&mdash;from family health cards and instant QR status lookup to guided appointment requests and ongoing member support.
-                    </p>
+                    <span class="lx2-kicker">Available Services</span>
+                    <h1 class="lx2-h1" style="font-size: clamp(2rem, 3.6vw, 3rem);">Practical healthcare tools, <span class="lx2-accent">simply organized.</span></h1>
+                    <p class="lx2-lead">Browse our active capabilities below—updated dynamically from the Lurnixe Health administration panel.</p>
                     <div class="d-flex flex-wrap gap-3">
-                        <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-btn lx-btn-green">
-                            <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
-                            <span>Request Appointment</span>
-                        </a>
-                        <a href="<?php echo BASE_URL; ?>scanner.php" class="lx-btn lx-btn-outline">
+                        <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx2-btn lx2-btn-green">Request Appointment</a>
+                        <a href="<?php echo BASE_URL; ?>scanner.php" class="lx2-btn lx2-btn-outline">
                             <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
                             <span>Scan Health Card</span>
                         </a>
                     </div>
                 </div>
-
-                <div class="lx-media-frame">
+                <div class="lx2-photo">
                     <img
                         src="<?php echo BASE_URL; ?>assets/images/redesign/services-consultation.jpg"
                         srcset="<?php echo BASE_URL; ?>assets/images/redesign/services-consultation-sm.jpg 640w, <?php echo BASE_URL; ?>assets/images/redesign/services-consultation.jpg 1152w"
-                        sizes="(max-width: 991px) 100vw, 540px"
+                        sizes="(max-width: 991px) 100vw, 560px"
                         width="1152"
                         height="864"
-                        alt="Friendly Indian doctor speaking attentively with an adult patient inside a bright modern consultation room"
+                        alt="Friendly Indian doctor speaking with an adult patient inside a bright consultation room"
                         loading="eager"
                         fetchpriority="high"
                         decoding="async"
@@ -64,203 +62,81 @@ $svc_whatsapp = preg_replace('/[^0-9]/', '', $settings['contact_whatsapp'] ?? ''
         </div>
     </section>
 
-    <!-- Searchable & Filterable Available Services -->
-    <section class="lx-section">
-        <div class="lx-container">
-            <div class="lx-section-head mb-4 lx-reveal">
-                <span class="lx-eyebrow lx-eyebrow-blue">
-                    <i class="fa-solid fa-compass" aria-hidden="true"></i>
-                    Browse Services
-                </span>
-                <h2 class="lx-heading-lg mb-2">What You Can Do With Lurnixe Health</h2>
-                <p class="lx-lead mb-0">Filter by category or search by keyword to jump straight to the right page or request form.</p>
-            </div>
-
-            <div class="lx-filter-bar lx-reveal" role="region" aria-label="Filter services">
-                <div class="lx-search-wrap">
+    <section class="lx2-section">
+        <div class="lx2-wrap">
+            <div class="lx2-filter lx2-reveal" role="region" aria-label="Filter services">
+                <div class="lx2-search">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <label for="lxServiceSearch" class="visually-hidden">Search services</label>
-                    <input type="search" id="lxServiceSearch" class="lx-search-input" placeholder="Search services (e.g. QR, family, card)...">
+                    <label for="lx2SvcSearch" class="visually-hidden">Search services</label>
+                    <input type="search" id="lx2SvcSearch" placeholder="Search services...">
                 </div>
-                <div class="lx-chips" role="group" aria-label="Service categories">
-                    <button type="button" class="lx-chip" data-lx-filter="all" aria-pressed="true">All Services</button>
-                    <button type="button" class="lx-chip" data-lx-filter="card" aria-pressed="false">Health Card</button>
-                    <button type="button" class="lx-chip" data-lx-filter="verify" aria-pressed="false">Verification</button>
-                    <button type="button" class="lx-chip" data-lx-filter="appointments" aria-pressed="false">Appointments</button>
-                    <button type="button" class="lx-chip" data-lx-filter="support" aria-pressed="false">Support</button>
+                <div class="lx2-chips" role="group" aria-label="Categories">
+                    <button type="button" class="lx2-chip" data-lx2-cat="all" aria-pressed="true">All</button>
+                    <?php foreach ($categories as $cat): ?>
+                        <button type="button" class="lx2-chip" data-lx2-cat="<?php echo htmlspecialchars(strtolower($cat)); ?>" aria-pressed="false"><?php echo htmlspecialchars($cat); ?></button>
+                    <?php endforeach; ?>
                 </div>
             </div>
 
-            <p id="lxServiceCount" class="small text-muted mb-3 fw-semibold" aria-live="polite">Showing all 6 services</p>
+            <p id="lx2SvcCount" class="small text-muted fw-semibold mb-3" aria-live="polite">Showing all <?php echo count($all_services); ?> services</p>
 
-            <div class="lx-services-grid" id="lxServicesGrid">
-                <!-- Service 1 -->
-                <article class="lx-service-item lx-reveal" data-lx-service-cat="card" data-lx-keywords="health card pvc cr80 membership enrollment id wallet">
-                    <div class="lx-service-top">
-                        <span class="lx-service-icon lx-ico-blue"><i class="fa-solid fa-address-card" aria-hidden="true"></i></span>
-                        <span class="lx-service-cat">Health Card</span>
-                    </div>
-                    <h3>Family Health Card</h3>
-                    <p>A physical wallet-sized CR80 health card linked to your unique LFC Member ID and online verification profile.</p>
-                    <div class="lx-service-help"><strong>How it helps:</strong> Keeps basic member identification, blood group, and QR access ready whenever you carry your wallet.</div>
-                    <a href="<?php echo BASE_URL; ?>health-card.php" class="lx-text-link">
-                        <span>Explore Health Card</span>
-                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
-                    </a>
-                </article>
+            <div class="lx2-svc-grid">
+                <?php foreach ($all_services as $svc): ?>
+                    <article class="lx2-svc-card lx2-reveal" data-lx2-svc-cat="<?php echo htmlspecialchars(strtolower($svc['category'] ?? 'general')); ?>">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <span class="lx2-svc-ico"><i class="fa-solid <?php echo htmlspecialchars($svc['icon'] ?? 'fa-id-card'); ?>" aria-hidden="true"></i></span>
+                            <span class="small fw-bold text-uppercase" style="color: var(--lx2-teal); letter-spacing: 0.05em; font-size: 0.72rem;"><?php echo htmlspecialchars($svc['category'] ?? 'Service'); ?></span>
+                        </div>
+                        <h3><?php echo htmlspecialchars($svc['title']); ?></h3>
+                        <p><?php echo htmlspecialchars($svc['short_desc']); ?></p>
+                        <?php if (!empty($svc['how_it_helps'])): ?>
+                            <div class="lx2-svc-help"><strong>How it helps:</strong> <?php echo htmlspecialchars($svc['how_it_helps']); ?></div>
+                        <?php endif; ?>
+                        <a href="<?php echo htmlspecialchars(lx_safe_url($svc['cta_url'] ?? 'contact.php')); ?>" class="lx2-link">
+                            <span><?php echo htmlspecialchars($svc['cta_label'] ?? 'Learn More'); ?></span>
+                            <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
+                        </a>
+                    </article>
+                <?php endforeach; ?>
 
-                <!-- Service 2 -->
-                <article class="lx-service-item lx-reveal" data-lx-service-cat="card" data-lx-keywords="digital member profile account view status validity blood group">
-                    <div class="lx-service-top">
-                        <span class="lx-service-icon lx-ico-teal"><i class="fa-solid fa-user-check" aria-hidden="true"></i></span>
-                        <span class="lx-service-cat">Health Card</span>
-                    </div>
-                    <h3>Digital Member Profile</h3>
-                    <p>View an organized member summary displaying identification details, current validity status, and emergency contact information.</p>
-                    <div class="lx-service-help"><strong>How it helps:</strong> Reduces the hassle of searching through scattered paperwork or old messages on your phone.</div>
-                    <a href="<?php echo BASE_URL; ?>profile.php" class="lx-text-link">
-                        <span>Open Profile View</span>
-                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
-                    </a>
-                </article>
-
-                <!-- Service 3 -->
-                <article class="lx-service-item lx-reveal" data-lx-service-cat="verify" data-lx-keywords="qr scanner verify scan camera upload image lookup status">
-                    <div class="lx-service-top">
-                        <span class="lx-service-icon lx-ico-green"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></span>
-                        <span class="lx-service-cat">Verification</span>
-                    </div>
-                    <h3>QR Card Verification</h3>
-                    <p>Built-in browser QR scanner that works with your live phone camera or a saved image of a card&rsquo;s QR code.</p>
-                    <div class="lx-service-help"><strong>How it helps:</strong> Quickly checks whether a Lurnixe Health Card is active, expired, suspended, or deactivated.</div>
-                    <a href="<?php echo BASE_URL; ?>scanner.php" class="lx-text-link">
-                        <span>Open QR Scanner</span>
-                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
-                    </a>
-                </article>
-
-                <!-- Service 4 -->
-                <article class="lx-service-item lx-reveal" data-lx-service-cat="appointments" data-lx-keywords="appointment request visit booking schedule clinic doctor inquiry">
-                    <div class="lx-service-top">
-                        <span class="lx-service-icon lx-ico-amber"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
-                        <span class="lx-service-cat">Appointments</span>
-                    </div>
-                    <h3>Appointment Requests</h3>
-                    <p>Submit your preferred timing and contact details through our structured appointment inquiry form.</p>
-                    <div class="lx-service-help"><strong>How it helps:</strong> Sends your request directly to our team so they can follow up and confirm availability with you.</div>
-                    <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-text-link">
-                        <span>Request Appointment</span>
-                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
-                    </a>
-                </article>
-
-                <!-- Service 5 -->
-                <article class="lx-service-item lx-reveal" data-lx-service-cat="card" data-lx-keywords="family members dependent spouse child parents linked records">
-                    <div class="lx-service-top">
-                        <span class="lx-service-icon lx-ico-slate"><i class="fa-solid fa-people-roof" aria-hidden="true"></i></span>
-                        <span class="lx-service-cat">Health Card</span>
-                    </div>
-                    <h3>Family Member Details</h3>
-                    <p>Keep dependent family members&mdash;such as a spouse, children, or parents&mdash;recorded alongside the primary card holder.</p>
-                    <div class="lx-service-help"><strong>How it helps:</strong> Brings basic household details together so managing family card information feels simpler.</div>
-                    <a href="<?php echo BASE_URL; ?>health-card.php#family-details" class="lx-text-link">
-                        <span>Learn About Family Cards</span>
-                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
-                    </a>
-                </article>
-
-                <!-- Service 6 -->
-                <article class="lx-service-item lx-reveal" data-lx-service-cat="support" data-lx-keywords="support help renewal replacement lost card correction update contact">
-                    <div class="lx-service-top">
-                        <span class="lx-service-icon lx-ico-red"><i class="fa-solid fa-life-ring" aria-hidden="true"></i></span>
-                        <span class="lx-service-cat">Support</span>
-                    </div>
-                    <h3>Card Support &amp; Updates</h3>
-                    <p>Get direct help with new enrollments, card renewals, lost card replacements, and member profile corrections.</p>
-                    <div class="lx-service-help"><strong>How it helps:</strong> Connects you directly with our administration desk whenever your details or card status need attention.</div>
-                    <a href="<?php echo BASE_URL; ?>contact.php?request=support#inquiry" class="lx-text-link">
-                        <span>Contact Support</span>
-                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
-                    </a>
-                </article>
-
-                <!-- Empty State -->
-                <div class="lx-empty-state" id="lxServicesEmpty" hidden>
-                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <h3 class="lx-heading-md mb-2">No matching services found</h3>
-                    <p class="text-muted mb-3">Try a different keyword or clear the category filter to see everything available.</p>
-                    <button type="button" class="lx-btn lx-btn-outline lx-btn-sm" id="lxClearFilters">
-                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
-                        <span>Clear Filters</span>
-                    </button>
+                <div id="lx2SvcEmpty" hidden class="text-center p-5 rounded-4" style="grid-column: 1 / -1; background: var(--lx2-bg); border: 1.5px dashed var(--lx2-border);">
+                    <i class="fa-solid fa-magnifying-glass fs-3 mb-2" style="color: var(--lx2-blue);" aria-hidden="true"></i>
+                    <h3 class="lx2-h3 mb-2">No matching services found</h3>
+                    <p class="text-muted mb-3">Try a different keyword or reset the category filter.</p>
+                    <button type="button" class="lx2-btn lx2-btn-outline lx2-btn-sm" id="lx2SvcReset">Clear Filters</button>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Appointment Request Clarity Section -->
-    <section class="lx-section lx-section-mint">
-        <div class="lx-container">
-            <div class="lx-split lx-reveal">
+    <section class="lx2-section lx2-section-soft">
+        <div class="lx2-wrap">
+            <div class="lx2-split lx2-reveal">
                 <div>
-                    <span class="lx-eyebrow">
-                        <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
-                        Appointment Inquiries
-                    </span>
-                    <h2 class="lx-heading-lg">Need to Request a Visit?</h2>
-                    <p class="lx-lead mb-3">
-                        Use our online form to share your contact information and preferred date or time window.
-                    </p>
-                    <div class="lx-notice-strip mb-4" role="note">
-                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                        <div>
-                            <strong>Please note:</strong> Submitting the online form sends an <strong>appointment request</strong>&mdash;it does not automatically confirm a slot. Our team reviews every inquiry and confirms appointment availability directly with you.
-                        </div>
+                    <span class="lx2-kicker">Appointment Requests</span>
+                    <h2 class="lx2-h2">Request a visit with our team</h2>
+                    <div class="lx2-notice mb-4" role="note">
+                        <i class="fa-solid fa-circle-info mt-1 flex-shrink-0" style="color: var(--lx2-blue);" aria-hidden="true"></i>
+                        <div>Submitting the online form creates an <strong>appointment request only</strong>. Our team confirms availability directly with you before any visit is scheduled.</div>
                     </div>
-                    <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx-btn lx-btn-green">
-                        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
-                        <span>Go to Appointment Request Form</span>
-                    </a>
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx2-btn lx2-btn-green">Open Appointment Request Form</a>
                 </div>
-
-                <div class="lx-phone-showcase">
-                    <h3 class="lx-heading-md mb-1">Looking for Something Else?</h3>
-                    <p class="text-muted small mb-2">Reach our support team directly if you did not find what you need above.</p>
-                    <div class="lx-phone-card">
-                        <span class="lx-phone-card-icon lx-ico-blue"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
-                        <div>
-                            <h4>Send an Online Inquiry</h4>
-                            <p>Choose General Inquiry, Enrollment, Replacement, or Profile Correction.</p>
-                        </div>
+                <div class="lx2-contact-info">
+                    <h3 class="lx2-h3 mb-2">Need help finding something?</h3>
+                    <p class="text-muted small mb-3">Speak directly with our support team through any available channel.</p>
+                    <div class="d-grid gap-2">
+                        <?php if ($svc_tel !== ''): ?>
+                            <a href="tel:<?php echo htmlspecialchars($svc_tel); ?>" class="lx2-btn lx2-btn-primary w-100"><i class="fa-solid fa-phone" aria-hidden="true"></i> Call <?php echo htmlspecialchars($svc_phone); ?></a>
+                        <?php endif; ?>
+                        <?php if ($svc_whatsapp !== ''): ?>
+                            <a href="https://wa.me/<?php echo htmlspecialchars($svc_whatsapp); ?>" target="_blank" rel="noopener noreferrer" class="lx2-btn lx2-btn-green w-100"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat on WhatsApp</a>
+                        <?php endif; ?>
+                        <a href="<?php echo BASE_URL; ?>contact.php" class="lx2-btn lx2-btn-outline w-100">Go to Contact Page</a>
                     </div>
-                    <?php if (!empty($svc_tel)): ?>
-                    <div class="lx-phone-card">
-                        <span class="lx-phone-card-icon lx-ico-green"><i class="fa-solid fa-phone" aria-hidden="true"></i></span>
-                        <div>
-                            <h4>Call Support</h4>
-                            <p><a href="tel:<?php echo htmlspecialchars($svc_tel); ?>" class="fw-bold text-decoration-none" style="color: var(--lx-blue);"><?php echo htmlspecialchars($svc_phone); ?></a></p>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                    <?php if (!empty($svc_whatsapp)): ?>
-                    <div class="lx-phone-card">
-                        <span class="lx-phone-card-icon lx-ico-teal"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></span>
-                        <div>
-                            <h4>WhatsApp Support</h4>
-                            <p><a href="https://wa.me/<?php echo htmlspecialchars($svc_whatsapp); ?>" target="_blank" rel="noopener noreferrer" class="fw-bold text-decoration-none" style="color: var(--lx-green-dark);">Start a WhatsApp chat</a></p>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                    <a href="<?php echo BASE_URL; ?>contact.php" class="lx-btn lx-btn-outline lx-btn-sm align-self-start">
-                        <span>Visit Contact Page</span>
-                        <i class="fa-solid fa-arrow-right fa-xs" aria-hidden="true"></i>
-                    </a>
                 </div>
             </div>
         </div>
     </section>
 </main>
 
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

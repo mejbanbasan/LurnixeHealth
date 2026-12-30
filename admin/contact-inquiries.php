@@ -1,517 +1,187 @@
 <?php
 /**
- * Lurnixe Health Card System - Manage Contact Inquiries
- * June 2026
+ * Lurnixe Health - Upgraded Contact Inquiries & Appointment Requests Management
  */
-require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/functions.php';
-
-// Enforce login validation
-check_auth();
-
-$admin_id = $_SESSION['admin_id'];
-$admin_role = $_SESSION['admin_role'];
-
-// ----------------------------------------------------
-// PROCESS ACTIONS (GET)
-// ----------------------------------------------------
-if (isset($_GET['action']) && isset($_GET['id'])) {
-    $inquiry_id = intval($_GET['id']);
-    $action = $_GET['action'];
-    $allowed_statuses = [
-        'mark_read' => 'read',
-        'mark_new' => 'new',
-        'mark_closed' => 'closed',
-        'mark_reopen' => 'read',
-        'mark_replied' => 'replied'
-    ];
-    
-    if (array_key_exists($action, $allowed_statuses)) {
-        $new_status = $allowed_statuses[$action];
-        
-        try {
-            $stmt = $pdo->prepare("SELECT full_name FROM contact_inquiries WHERE id = ?");
-            $stmt->execute([$inquiry_id]);
-            $inquiry = $stmt->fetch();
-            
-            if ($inquiry) {
-                $name = $inquiry['full_name'];
-                
-                // Update status
-                if ($new_status === 'replied') {
-                    $update_stmt = $pdo->prepare("UPDATE contact_inquiries SET status = ?, reply_subject = IFNULL(reply_subject, 'Marked as Replied'), reply_message = IFNULL(reply_message, 'Inquiry was manually marked as replied by the administrator.'), replied_at = IFNULL(replied_at, CURRENT_TIMESTAMP), replied_by = IFNULL(replied_by, ?) WHERE id = ?");
-                    $update_stmt->execute([$new_status, $admin_id, $inquiry_id]);
-                } else {
-                    $update_stmt = $pdo->prepare("UPDATE contact_inquiries SET status = ? WHERE id = ?");
-                    $update_stmt->execute([$new_status, $inquiry_id]);
-                }
-                
-                // Log activity
-                log_activity($pdo, $admin_id, 'inquiry_status_update', null, "Marked contact inquiry #$inquiry_id from $name as " . strtoupper($new_status));
-                
-                header("Location: contact-inquiries.php?success=status_updated");
-                exit;
-            } else {
-                header("Location: contact-inquiries.php?error=not_found");
-                exit;
-            }
-        } catch (PDOException $e) {
-            error_log("Failed to update inquiry status: " . $e->getMessage());
-            header("Location: contact-inquiries.php?error=db");
-            exit;
-        }
-    }
-}
-
-// ----------------------------------------------------
-// PROCESS REPLY (POST)
-// ----------------------------------------------------
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'send_reply') {
-    // CSRF verification
-    $csrf_token = $_POST['csrf_token'] ?? '';
-    if (!verify_csrf_token($csrf_token)) {
-        header("Location: contact-inquiries.php?error=csrf");
-        exit;
-    }
-    
-    $inquiry_id = intval($_POST['inquiry_id'] ?? 0);
-    $reply_subject = trim($_POST['reply_subject'] ?? '');
-    $reply_message = trim($_POST['reply_message'] ?? '');
-    
-    if ($inquiry_id <= 0 || empty($reply_subject) || empty($reply_message)) {
-        header("Location: contact-inquiries.php?error=validation");
-        exit;
-    }
-    
-    try {
-        $stmt = $pdo->prepare("SELECT full_name, email FROM contact_inquiries WHERE id = ?");
-        $stmt->execute([$inquiry_id]);
-        $inquiry = $stmt->fetch();
-        
-        if ($inquiry) {
-            $name = $inquiry['full_name'];
-            $email = $inquiry['email'];
-            
-            // Save reply to database and mark as replied
-            $update_stmt = $pdo->prepare("UPDATE contact_inquiries SET status = 'replied', reply_subject = ?, reply_message = ?, replied_at = CURRENT_TIMESTAMP, replied_by = ? WHERE id = ?");
-            $update_stmt->execute([$reply_subject, $reply_message, $admin_id, $inquiry_id]);
-            
-            // Log activity
-            log_activity($pdo, $admin_id, 'inquiry_replied', null, "Replied to contact inquiry #$inquiry_id from $name ($email)");
-            
-            header("Location: contact-inquiries.php?success=reply_sent");
-            exit;
-        } else {
-            header("Location: contact-inquiries.php?error=not_found");
-            exit;
-        }
-    } catch (PDOException $e) {
-        error_log("Failed to send reply for inquiry: " . $e->getMessage());
-        header("Location: contact-inquiries.php?error=db");
-        exit;
-    }
-}
-
-// ----------------------------------------------------
-// FETCH INQUIRIES LIST
-// ----------------------------------------------------
-$filter_status = $_GET['status'] ?? 'all';
-$inquiries = [];
-try {
-    if ($filter_status === 'new') {
-        $stmt = $pdo->prepare("SELECT ci.*, a.name as replier_name FROM contact_inquiries ci LEFT JOIN admins a ON ci.replied_by = a.id WHERE ci.status = 'new' ORDER BY ci.id DESC");
-        $stmt->execute();
-    } elseif ($filter_status === 'read') {
-        $stmt = $pdo->prepare("SELECT ci.*, a.name as replier_name FROM contact_inquiries ci LEFT JOIN admins a ON ci.replied_by = a.id WHERE ci.status = 'read' ORDER BY ci.id DESC");
-        $stmt->execute();
-    } elseif ($filter_status === 'replied') {
-        $stmt = $pdo->prepare("SELECT ci.*, a.name as replier_name FROM contact_inquiries ci LEFT JOIN admins a ON ci.replied_by = a.id WHERE ci.status = 'replied' ORDER BY ci.id DESC");
-        $stmt->execute();
-    } elseif ($filter_status === 'closed') {
-        $stmt = $pdo->prepare("SELECT ci.*, a.name as replier_name FROM contact_inquiries ci LEFT JOIN admins a ON ci.replied_by = a.id WHERE ci.status = 'closed' ORDER BY ci.id DESC");
-        $stmt->execute();
-    } else {
-        $stmt = $pdo->prepare("SELECT ci.*, a.name as replier_name FROM contact_inquiries ci LEFT JOIN admins a ON ci.replied_by = a.id ORDER BY ci.id DESC");
-        $stmt->execute();
-    }
-    $inquiries = $stmt->fetchAll();
-} catch (PDOException $e) {
-    error_log("Failed to fetch contact inquiries: " . $e->getMessage());
-}
-
-$page_title = "Contact Inquiries";
+$page_title = "Inquiries";
 require_once __DIR__ . '/includes/header.php';
+
 $csrf = get_csrf_token();
+$success_msg = '';
+$error_msg = '';
+
+$allowed_statuses = ['new', 'read', 'in_progress', 'replied', 'resolved', 'closed'];
+$categories = ['All Categories', 'Appointment Request', 'Card Enrollment', 'Card Replacement', 'Profile Correction', 'Customer Support', 'General Inquiry'];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf_token($_POST['csrf_token'] ?? '')) {
+    $action = $_POST['action'] ?? '';
+    $inq_id = intval($_POST['inquiry_id'] ?? 0);
+    try {
+        if ($action === 'update_status' && $inq_id > 0) {
+            $new_st = $_POST['status'] ?? 'read';
+            if (in_array($new_st, $allowed_statuses, true)) {
+                $pdo->prepare("UPDATE contact_inquiries SET status = ? WHERE id = ?")->execute([$new_st, $inq_id]);
+                log_activity($pdo, $admin_id, 'inquiry_status_update', null, "Updated inquiry #$inq_id to " . strtoupper($new_st));
+                $success_msg = 'Inquiry status updated to ' . strtoupper(str_replace('_', ' ', $new_st)) . '.';
+            }
+        } elseif ($action === 'add_note' && $inq_id > 0) {
+            $note = trim($_POST['note'] ?? '');
+            if ($note !== '') {
+                $pdo->prepare("INSERT INTO inquiry_notes (inquiry_id, admin_id, note) VALUES (?, ?, ?)")->execute([$inq_id, $admin_id, $note]);
+                log_activity($pdo, $admin_id, 'inquiry_note_added', null, "Added internal note to inquiry #$inq_id");
+                $success_msg = 'Internal note saved.';
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('contact-inquiries action error: ' . $e->getMessage());
+        $error_msg = 'Could not update inquiry. Please try again.';
+    }
+}
+
+$filter_status = trim($_GET['status'] ?? 'all');
+$filter_cat = trim($_GET['category'] ?? 'All Categories');
+$search = trim($_GET['q'] ?? '');
+
+$rows = [];
+$notes_by_inq = [];
+try {
+    $where = [];
+    $params = [];
+    if ($filter_status !== 'all' && in_array($filter_status, $allowed_statuses, true)) {
+        $where[] = 'status = ?';
+        $params[] = $filter_status;
+    }
+    if ($search !== '') {
+        $where[] = '(full_name LIKE ? OR email LIKE ? OR phone LIKE ? OR message LIKE ?)';
+        $params[] = "%$search%"; $params[] = "%$search%"; $params[] = "%$search%"; $params[] = "%$search%";
+    }
+    $sql = 'SELECT * FROM contact_inquiries' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY id DESC';
+    $st = $pdo->prepare($sql);
+    $st->execute($params);
+    $all = $st->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($all as $r) {
+        $cat = lx_inquiry_category_from_message((string)$r['message']);
+        $r['_category'] = $cat;
+        if ($filter_cat !== 'All Categories' && strcasecmp($cat, $filter_cat) !== 0) continue;
+        $rows[] = $r;
+    }
+
+    try {
+        $nRows = $pdo->query("SELECT * FROM inquiry_notes ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($nRows as $nr) $notes_by_inq[(int)$nr['inquiry_id']][] = $nr;
+    } catch (Throwable $e) {}
+} catch (Throwable $e) {
+    error_log('contact-inquiries fetch error: ' . $e->getMessage());
+}
 ?>
 
-<div class="row mb-4">
-    <div class="col-12">
-        <h2 class="text-dark fw-bold font-heading">Contact Inquiries</h2>
-        <p class="text-muted small">View and manage messages received from visitors through the public Contact page.</p>
+<div class="adm-page-head">
+    <div>
+        <h1>Inquiries &amp; Appointment Requests</h1>
+        <p>Review, categorize, track status, and add internal notes. Appointments are never auto-confirmed.</p>
     </div>
 </div>
 
-<?php if (isset($_GET['success'])): ?>
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="fa-solid fa-circle-check me-2"></i> 
-        <?php 
-        $suc_type = $_GET['success'];
-        if ($suc_type === 'status_updated') {
-            echo "Inquiry status updated successfully.";
-        } elseif ($suc_type === 'reply_sent') {
-            echo "Reply saved successfully and inquiry marked as REPLIED.";
-        } else {
-            echo "Action completed successfully.";
-        }
-        ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+<?php if ($success_msg !== ''): ?><div class="alert alert-success alert-dismissible fade show"><?php echo htmlspecialchars($success_msg); ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div><?php endif; ?>
+<?php if ($error_msg !== ''): ?><div class="alert alert-danger alert-dismissible fade show"><?php echo htmlspecialchars($error_msg); ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div><?php endif; ?>
+
+<div class="adm-card p-3 mb-4">
+    <form method="GET" action="contact-inquiries.php" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-bold mb-1">Search</label>
+            <input type="search" name="q" class="form-control" value="<?php echo htmlspecialchars($search); ?>" placeholder="Name, email, phone, or message...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-bold mb-1">Category</label>
+            <select name="category" class="form-select">
+                <?php foreach ($categories as $c): ?>
+                    <option value="<?php echo htmlspecialchars($c); ?>" <?php echo $filter_cat === $c ? 'selected' : ''; ?>><?php echo htmlspecialchars($c); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-bold mb-1">Status</label>
+            <select name="status" class="form-select">
+                <option value="all" <?php echo $filter_status === 'all' ? 'selected' : ''; ?>>All Statuses</option>
+                <?php foreach ($allowed_statuses as $s): ?>
+                    <option value="<?php echo $s; ?>" <?php echo $filter_status === $s ? 'selected' : ''; ?>><?php echo strtoupper(str_replace('_', ' ', $s)); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">Apply</button>
+            <a href="contact-inquiries.php" class="btn btn-outline-secondary">Reset</a>
+        </div>
+    </form>
+</div>
+
+<?php if (empty($rows)): ?>
+    <div class="table-card text-center py-5">
+        <i class="fa-solid fa-inbox fs-1 text-muted mb-2"></i>
+        <p class="text-muted mb-0">No inquiries match the current filters.</p>
     </div>
-<?php endif; ?>
-
-<?php if (isset($_GET['error'])): ?>
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="fa-solid fa-circle-exclamation me-2"></i> 
-        <?php 
-        $err_type = $_GET['error'];
-        if ($err_type === 'not_found') {
-            echo "Inquiry records not found.";
-        } elseif ($err_type === 'csrf') {
-            echo "Security token mismatch. Please reload and try again.";
-        } elseif ($err_type === 'validation') {
-            echo "Failed validation: Please make sure all required fields are filled.";
-        } else {
-            echo "An error occurred. Please try again.";
-        }
+<?php else: ?>
+    <div class="d-grid gap-3">
+        <?php foreach ($rows as $r):
+            $st = strtolower((string)($r['status'] ?? 'new'));
+            $tel = preg_replace('/[^0-9+]/', '', (string)($r['phone'] ?? ''));
+            $wa = preg_replace('/[^0-9]/', '', (string)($r['phone'] ?? ''));
+            $notes = $notes_by_inq[(int)$r['id']] ?? [];
+            $bCls = $st === 'new' ? 'badge-deactivated' : ($st === 'resolved' || $st === 'replied' ? 'badge-active' : ($st === 'in_progress' || $st === 'read' ? 'badge-suspended' : 'badge-expired'));
         ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-<?php endif; ?>
+            <article class="table-card mb-0">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="badge <?php echo $bCls; ?> rounded-pill"><?php echo strtoupper(str_replace('_', ' ', $st)); ?></span>
+                            <span class="badge bg-light text-dark border"><?php echo htmlspecialchars($r['_category']); ?></span>
+                            <span class="small text-muted">#<?php echo (int)$r['id']; ?> &bull; <?php echo htmlspecialchars(format_date($r['created_at'] ?? '', 'd M Y H:i')); ?></span>
+                        </div>
+                        <h2 class="fs-6 fw-bold mb-1" style="color: var(--adm-navy);"><?php echo htmlspecialchars($r['full_name']); ?></h2>
+                        <div class="small text-muted d-flex flex-wrap gap-3">
+                            <?php if (!empty($r['email'])): ?><a href="mailto:<?php echo htmlspecialchars($r['email']); ?>" class="text-decoration-none"><i class="fa-solid fa-envelope me-1"></i><?php echo htmlspecialchars($r['email']); ?></a><?php endif; ?>
+                            <?php if ($tel !== ''): ?><a href="tel:<?php echo htmlspecialchars($tel); ?>" class="text-decoration-none"><i class="fa-solid fa-phone me-1"></i><?php echo htmlspecialchars($r['phone']); ?></a><?php endif; ?>
+                            <?php if ($wa !== ''): ?><a href="https://wa.me/<?php echo htmlspecialchars($wa); ?>" target="_blank" rel="noopener" class="text-success text-decoration-none fw-semibold"><i class="fa-brands fa-whatsapp me-1"></i>WhatsApp</a><?php endif; ?>
+                        </div>
+                    </div>
 
-<!-- Navigation Tabs for Inquiries Status -->
-<ul class="nav nav-pills mb-4" id="inquiryTab" role="tablist">
-    <li class="nav-item">
-        <a class="nav-link rounded-pill px-4 me-2 <?php echo ($filter_status === 'all') ? 'active' : ''; ?>" href="contact-inquiries.php?status=all"><i class="fa-solid fa-list me-2"></i> All Inquiries</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link rounded-pill px-4 me-2 <?php echo ($filter_status === 'new') ? 'active font-bold' : ''; ?>" href="contact-inquiries.php?status=new">
-            <i class="fa-solid fa-envelope me-2"></i> New
-            <?php if (isset($unread_inquiries) && $unread_inquiries > 0): ?>
-                <span class="badge bg-danger ms-1 rounded-pill"><?php echo $unread_inquiries; ?></span>
-            <?php endif; ?>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link rounded-pill px-4 me-2 <?php echo ($filter_status === 'read') ? 'active' : ''; ?>" href="contact-inquiries.php?status=read"><i class="fa-solid fa-envelope-open me-2"></i> Read</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link rounded-pill px-4 me-2 <?php echo ($filter_status === 'replied') ? 'active' : ''; ?>" href="contact-inquiries.php?status=replied"><i class="fa-solid fa-reply me-2"></i> Replied</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link rounded-pill px-4 <?php echo ($filter_status === 'closed') ? 'active' : ''; ?>" href="contact-inquiries.php?status=closed"><i class="fa-solid fa-circle-xmark me-2"></i> Closed</a>
-    </li>
-</ul>
+                    <form method="POST" class="d-flex gap-2 align-items-center">
+                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>">
+                        <input type="hidden" name="action" value="update_status">
+                        <input type="hidden" name="inquiry_id" value="<?php echo (int)$r['id']; ?>">
+                        <select name="status" class="form-select form-select-sm" style="width: auto;" aria-label="Change status">
+                            <?php foreach ($allowed_statuses as $opt): ?>
+                                <option value="<?php echo $opt; ?>" <?php echo $st === $opt ? 'selected' : ''; ?>><?php echo strtoupper(str_replace('_', ' ', $opt)); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Update</button>
+                    </form>
+                </div>
 
-<div class="table-card bg-white">
-    <div class="table-responsive small">
-        <table class="table table-hover table-striped align-middle mb-0" id="inquiriesTable">
-            <thead>
-                <tr class="fw-bold text-muted">
-                    <th style="width: 50px;">ID</th>
-                    <th style="width: 140px;">Date & Time</th>
-                    <th style="width: 180px;">Sender Details</th>
-                    <th>Inquiry Message</th>
-                    <th style="width: 120px;">Status</th>
-                    <th style="width: 250px;" class="text-end">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($inquiries)): ?>
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-5">
-                            <i class="fa-solid fa-inbox d-block mb-3 fs-3 text-secondary"></i>
-                            No contact inquiries found matching filter status.
-                        </td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($inquiries as $inq): ?>
-                        <tr>
-                            <td><?php echo $inq['id']; ?></td>
-                            <td class="text-muted">
-                                <?php echo format_date($inq['created_at'], 'd M Y H:i'); ?>
-                            </td>
-                            <td>
-                                <div class="fw-bold text-dark"><?php echo htmlspecialchars($inq['full_name']); ?></div>
-                                <?php if (!empty($inq['reply_message'])): ?>
-                                    <a href="javascript:void(0);" class="text-decoration-none text-muted small view-reply-btn"
-                                       data-name="<?php echo htmlspecialchars($inq['full_name']); ?>"
-                                       data-email="<?php echo htmlspecialchars($inq['email']); ?>"
-                                       data-msg="<?php echo htmlspecialchars($inq['message']); ?>"
-                                       data-reply-subject="<?php echo htmlspecialchars($inq['reply_subject'] ?? ''); ?>"
-                                       data-reply-msg="<?php echo htmlspecialchars($inq['reply_message'] ?? ''); ?>"
-                                       data-replied-at="<?php echo htmlspecialchars(format_date($inq['replied_at'], 'd M Y H:i')); ?>"
-                                       data-replier="<?php echo htmlspecialchars($inq['replier_name'] ?? 'System'); ?>"
-                                       title="Click to view sent reply">
-                                        <i class="fa-regular fa-envelope me-1 text-primary"></i><?php echo htmlspecialchars($inq['email']); ?>
-                                    </a>
-                                <?php else: ?>
-                                    <a href="javascript:void(0);" class="text-decoration-none text-muted small reply-btn"
-                                       data-id="<?php echo $inq['id']; ?>"
-                                       data-name="<?php echo htmlspecialchars($inq['full_name']); ?>"
-                                       data-email="<?php echo htmlspecialchars($inq['email']); ?>"
-                                       data-msg="<?php echo htmlspecialchars($inq['message']); ?>"
-                                       data-subject="Re: Health Card Inquiry - <?php echo htmlspecialchars($inq['full_name']); ?>"
-                                       title="Click to reply">
-                                        <i class="fa-regular fa-envelope me-1 text-success"></i><?php echo htmlspecialchars($inq['email']); ?>
-                                    </a>
-                                <?php endif; ?>
-                                <?php if (!empty($inq['phone'])): ?>
-                                    <div class="text-muted small"><i class="fa-solid fa-phone me-1"></i><?php echo htmlspecialchars($inq['phone']); ?></div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <div class="p-2 bg-light rounded border small" style="max-height: 120px; overflow-y: auto; white-space: pre-line;">
-                                    <?php echo htmlspecialchars($inq['message']); ?>
-                                </div>
-                            </td>
-                            <td>
-                                <?php 
-                                $status = $inq['status'];
-                                if ($status === 'new') {
-                                    echo '<span class="badge bg-danger rounded-pill"><i class="fa-solid fa-envelope me-1"></i> NEW</span>';
-                                } elseif ($status === 'read') {
-                                    echo '<span class="badge bg-info text-dark rounded-pill"><i class="fa-solid fa-envelope-open me-1"></i> READ</span>';
-                                } elseif ($status === 'replied') {
-                                    echo '<span class="badge bg-success rounded-pill"><i class="fa-solid fa-reply me-1"></i> REPLIED</span>';
-                                } elseif ($status === 'closed') {
-                                    echo '<span class="badge bg-secondary rounded-pill"><i class="fa-solid fa-circle-xmark me-1"></i> CLOSED</span>';
-                                }
-                                ?>
-                            </td>
-                            <td class="text-end">
-                                <!-- View Reply Button (if replied) -->
-                                <?php if (!empty($inq['reply_message'])): ?>
-                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 me-1 mb-1 view-reply-btn"
-                                            data-name="<?php echo htmlspecialchars($inq['full_name']); ?>"
-                                            data-email="<?php echo htmlspecialchars($inq['email']); ?>"
-                                            data-msg="<?php echo htmlspecialchars($inq['message']); ?>"
-                                            data-reply-subject="<?php echo htmlspecialchars($inq['reply_subject'] ?? ''); ?>"
-                                            data-reply-msg="<?php echo htmlspecialchars($inq['reply_message'] ?? ''); ?>"
-                                            data-replied-at="<?php echo htmlspecialchars(format_date($inq['replied_at'], 'd M Y H:i')); ?>"
-                                            data-replier="<?php echo htmlspecialchars($inq['replier_name'] ?? 'System'); ?>">
-                                        <i class="fa-solid fa-eye me-1"></i> View Reply
-                                    </button>
-                                <?php endif; ?>
+                <div class="p-3 rounded-3 small mb-3" style="background: var(--adm-bg); white-space: pre-line;"><?php echo htmlspecialchars($r['message']); ?></div>
 
-                                <!-- Reply Button (if status is new or read) -->
-                                <?php if ($status === 'new' || $status === 'read'): ?>
-                                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 me-1 mb-1 reply-btn"
-                                            data-id="<?php echo $inq['id']; ?>"
-                                            data-name="<?php echo htmlspecialchars($inq['full_name']); ?>"
-                                            data-email="<?php echo htmlspecialchars($inq['email']); ?>"
-                                            data-msg="<?php echo htmlspecialchars($inq['message']); ?>"
-                                            data-subject="Re: Health Card Inquiry - <?php echo htmlspecialchars($inq['full_name']); ?>">
-                                        <i class="fa-solid fa-reply me-1"></i> Reply
-                                    </button>
-                                <?php endif; ?>
-
-                                <!-- Reply Done Button (if status is new or read) -->
-                                <?php if ($status === 'new' || $status === 'read'): ?>
-                                    <a href="contact-inquiries.php?action=mark_replied&id=<?php echo $inq['id']; ?>" class="btn btn-sm btn-outline-success rounded-pill px-3 me-1 mb-1" title="Mark as Replied / Reply Done">
-                                        <i class="fa-solid fa-check-double me-1"></i> Reply Done
-                                    </a>
-                                <?php endif; ?>
-
-                                <!-- Read Button (if status is new) -->
-                                <?php if ($status === 'new'): ?>
-                                    <a href="contact-inquiries.php?action=mark_read&id=<?php echo $inq['id']; ?>" class="btn btn-sm btn-outline-info rounded-pill px-3 me-1 mb-1">
-                                        <i class="fa-solid fa-envelope-open me-1"></i> Read
-                                    </a>
-                                <?php endif; ?>
-
-                                <!-- Close Button (if not closed) -->
-                                <?php if ($status !== 'closed'): ?>
-                                    <a href="contact-inquiries.php?action=mark_closed&id=<?php echo $inq['id']; ?>" class="btn btn-sm btn-outline-dark rounded-pill px-3 me-1 mb-1">
-                                        <i class="fa-solid fa-circle-xmark me-1"></i> Close
-                                    </a>
-                                <?php endif; ?>
-
-                                <!-- Reopen Button (if closed) -->
-                                <?php if ($status === 'closed'): ?>
-                                    <a href="contact-inquiries.php?action=mark_reopen&id=<?php echo $inq['id']; ?>" class="btn btn-sm btn-outline-warning rounded-pill px-3 me-1 mb-1">
-                                        <i class="fa-solid fa-rotate-left me-1"></i> Reopen
-                                    </a>
-                                <?php endif; ?>
-
-                                <!-- Mark as New (if read or closed) -->
-                                <?php if ($status === 'read' || $status === 'closed'): ?>
-                                    <a href="contact-inquiries.php?action=mark_new&id=<?php echo $inq['id']; ?>" class="btn btn-sm btn-outline-danger rounded-pill px-3 mb-1" title="Mark as New">
-                                        <i class="fa-solid fa-envelope me-1"></i> Reset New
-                                    </a>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
+                <?php if (!empty($notes)): ?>
+                    <div class="mb-2">
+                        <div class="small fw-bold text-muted mb-1">Internal Notes:</div>
+                        <?php foreach ($notes as $nt): ?>
+                            <div class="small p-2 rounded-2 mb-1" style="background: #FFFDF2; border: 1px solid #F0E3AE;">
+                                <?php echo htmlspecialchars($nt['note']); ?>
+                                <span class="text-muted ms-2" style="font-size: 0.72rem;"><?php echo htmlspecialchars(format_date($nt['created_at'], 'd M H:i')); ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
                 <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
 
-<!-- Compose Reply Modal -->
-<div class="modal fade" id="replyModal" tabindex="-1" aria-labelledby="replyModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <form action="contact-inquiries.php" method="POST" class="needs-validation" novalidate>
-                <input type="hidden" name="action" value="send_reply">
-                <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-                <input type="hidden" name="inquiry_id" id="reply_inquiry_id">
-                
-                <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title" id="replyModalLabel"><i class="fa-solid fa-reply me-2"></i> Send Email Response</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                
-                <div class="modal-body">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold">Sender Name</label>
-                            <input type="text" class="form-control rounded-2 bg-light" id="reply_sender_name" readonly>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold">Sender Email</label>
-                            <input type="email" class="form-control rounded-2 bg-light" id="reply_sender_email" readonly>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label small fw-bold">Original Message</label>
-                            <textarea class="form-control rounded-2 bg-light small" id="reply_original_msg" rows="3" readonly></textarea>
-                        </div>
-                        <div class="col-12">
-                            <label for="reply_subject" class="form-label small fw-bold">Reply Subject <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control rounded-2" id="reply_subject" name="reply_subject" required>
-                            <div class="invalid-feedback">Please enter a subject.</div>
-                        </div>
-                        <div class="col-12">
-                            <label for="reply_message" class="form-label small fw-bold">Reply Message <span class="text-danger">*</span></label>
-                            <textarea class="form-control rounded-2" id="reply_message" name="reply_message" rows="6" required placeholder="Type your email response here..."></textarea>
-                            <div class="invalid-feedback">Please enter a reply message.</div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-success rounded-pill px-4">
-                        <i class="fa-solid fa-paper-plane me-2"></i> Send Response
-                    </button>
-                </div>
-            </form>
-        </div>
+                <form method="POST" class="d-flex gap-2">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>">
+                    <input type="hidden" name="action" value="add_note">
+                    <input type="hidden" name="inquiry_id" value="<?php echo (int)$r['id']; ?>">
+                    <input type="text" name="note" class="form-control form-control-sm" placeholder="Add internal admin note (not shown publicly)..." required>
+                    <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">Save Note</button>
+                </form>
+            </article>
+        <?php endforeach; ?>
     </div>
-</div>
-
-<!-- View Sent Reply Modal -->
-<div class="modal fade" id="viewReplyModal" tabindex="-1" aria-labelledby="viewReplyModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title" id="viewReplyModalLabel"><i class="fa-solid fa-envelope-open-text me-2"></i> View Sent Response</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            
-            <div class="modal-body">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold">Sender Name</label>
-                        <input type="text" class="form-control rounded-2 bg-light" id="view_sender_name" readonly>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold">Sender Email</label>
-                        <input type="email" class="form-control rounded-2 bg-light" id="view_sender_email" readonly>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-bold">Original Message</label>
-                        <textarea class="form-control rounded-2 bg-light small" id="view_original_msg" rows="3" readonly></textarea>
-                    </div>
-                    <div class="col-12">
-                        <hr class="my-2">
-                        <h6 class="text-primary fw-bold mb-3"><i class="fa-solid fa-reply me-1"></i> Sent Reply Details</h6>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold">Reply Sent At / By</label>
-                        <input type="text" class="form-control rounded-2 bg-light" id="view_replied_at" readonly>
-                    </div>
-                    <div class="col-md-12">
-                        <label class="form-label small fw-bold">Reply Subject</label>
-                        <input type="text" class="form-control rounded-2 bg-light" id="view_reply_subject" readonly>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-bold">Reply Message</label>
-                        <textarea class="form-control rounded-2 bg-light small" id="view_reply_msg" rows="5" readonly></textarea>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="modal-footer">
-                <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
+<?php endif; ?>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
-
-<!-- DataTables & Modals initialization -->
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    if ($('#inquiriesTable tbody tr td').length > 1) {
-        $('#inquiriesTable').DataTable({
-            order: [[0, 'desc']],
-            pageLength: 25,
-            lengthMenu: [10, 25, 50],
-            language: {
-                search: "_INPUT_",
-                searchPlaceholder: "Search inquiries..."
-            }
-        });
-    }
-
-    // Modal populate event hooks
-    $('.reply-btn').on('click', function() {
-        const id = $(this).data('id');
-        const name = $(this).data('name');
-        const email = $(this).data('email');
-        const msg = $(this).data('msg');
-        const subject = $(this).data('subject');
-        
-        $('#reply_inquiry_id').val(id);
-        $('#reply_sender_name').val(name);
-        $('#reply_sender_email').val(email);
-        $('#reply_original_msg').val(msg);
-        $('#reply_subject').val(subject);
-        $('#reply_message').val('');
-        
-        $('#replyModal').modal('show');
-    });
-
-    $('.view-reply-btn').on('click', function() {
-        const name = $(this).data('name');
-        const email = $(this).data('email');
-        const msg = $(this).data('msg');
-        const replySubject = $(this).data('reply-subject');
-        const replyMsg = $(this).data('reply-msg');
-        const repliedAt = $(this).data('replied-at');
-        const replier = $(this).data('replier');
-        
-        $('#view_sender_name').val(name);
-        $('#view_sender_email').val(email);
-        $('#view_original_msg').val(msg);
-        $('#view_reply_subject').val(replySubject);
-        $('#view_reply_msg').val(replyMsg);
-        $('#view_replied_at').val(repliedAt + ' by ' + replier);
-        
-        $('#viewReplyModal').modal('show');
-    });
-});
-</script>

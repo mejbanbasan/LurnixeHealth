@@ -64,11 +64,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $error_msg = "Security token mismatch. Please reload the page and try again.";
     } else {
         try {
-            // 2. Lockout Check: Check failed attempts from this IP in the last 15 minutes
-            $stmt = $pdo->prepare("SELECT COUNT(*) as failed_count FROM activity_logs WHERE action = 'login_failed' AND ip_address = ? AND created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)");
-            $stmt->bindValue(1, $client_ip, PDO::PARAM_STR);
-            $stmt->bindValue(2, COOLDOWN_MINUTES, PDO::PARAM_INT);
-            $stmt->execute();
+            // 2. Lockout Check (portable across MySQL & SQLite)
+            $cutoff = date('Y-m-d H:i:s', time() - (COOLDOWN_MINUTES * 60));
+            $stmt = $pdo->prepare("SELECT COUNT(*) as failed_count FROM activity_logs WHERE action = 'login_failed' AND ip_address = ? AND created_at > ?");
+            $stmt->execute([$client_ip, $cutoff]);
             $lockout = $stmt->fetch();
             
             if ($lockout && $lockout['failed_count'] >= MAX_LOGIN_ATTEMPTS) {
@@ -158,16 +157,18 @@ $site_name = $settings['site_name'] ?? 'LurnixeHealth';
     
     <style>
         body {
-            background: linear-gradient(135deg, #1A5276 0%, #111c24 100%);
+            background: linear-gradient(135deg, #052834 0%, #073B4C 55%, #126C87 100%);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
+            font-family: 'Inter', sans-serif;
+            padding: 1.5rem 0;
         }
         .login-card {
-            border-radius: 16px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
-            border: none;
+            border-radius: 18px;
+            box-shadow: 0 22px 54px rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.14);
         }
     </style>
 </head>
