@@ -125,8 +125,7 @@ try {
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="add-member.php" class="btn btn-success btn-sm rounded-3 px-3 fw-semibold"><i class="fa-solid fa-user-plus me-1"></i> Add Member</a>
-        <a href="cards.php" class="adm-shortcut"><i class="fa-solid fa-id-card"></i> Cards</a>
-        <a href="card-designer.php" class="adm-shortcut"><i class="fa-solid fa-palette"></i> Card Designer</a>
+        <a href="cards.php" class="adm-shortcut"><i class="fa-solid fa-id-card"></i> Health Cards</a>
         <a href="contact-inquiries.php" class="adm-shortcut"><i class="fa-solid fa-envelope-open-text"></i> Inquiries</a>
         <a href="reports.php" class="adm-shortcut"><i class="fa-solid fa-file-lines"></i> Reports</a>
     </div>

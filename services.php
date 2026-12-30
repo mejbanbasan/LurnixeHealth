@@ -36,7 +36,7 @@ $svc_whatsapp = preg_replace('/[^0-9]/', '', $settings['contact_whatsapp'] ?? ''
                     </nav>
                     <span class="lx2-kicker">Available Services</span>
                     <h1 class="lx2-h1" style="font-size: clamp(2rem, 3.6vw, 3rem);">Practical healthcare tools, <span class="lx2-accent">simply organized.</span></h1>
-                    <p class="lx2-lead">Browse our active capabilities below—updated dynamically from the Lurnixe Health administration panel.</p>
+                    <p class="lx2-lead">Explore our active services below, designed to help you manage your family health card, verification, and support requests easily.</p>
                     <div class="d-flex flex-wrap gap-3">
                         <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="lx2-btn lx2-btn-green">Request Appointment</a>
                         <a href="<?php echo BASE_URL; ?>scanner.php" class="lx2-btn lx2-btn-outline">

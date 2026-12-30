@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf_token($_POST['csrf_toke
             'homepage' => ['home_hero_title', 'home_hero_highlight', 'home_hero_desc', 'home_hero_image', 'home_hero_image_mobile', 'home_cta1_label', 'home_cta1_url', 'home_cta2_label', 'home_cta2_url', 'home_intro_heading', 'home_intro_desc', 'home_final_cta_heading', 'home_final_cta_desc'],
             'about' => ['about_heading', 'about_intro', 'about_story', 'about_mission', 'about_vision', 'about_image'],
             'healthcard' => ['card_page_heading', 'card_page_desc'],
+            'card' => ['card_support_email', 'card_support_phone', 'card_website', 'card_default_validity_years', 'card_terms'],
             'contact' => ['contact_phone', 'contact_email', 'contact_whatsapp', 'contact_address', 'working_hours', 'contact_map_url'],
             'branding' => ['site_name', 'site_tagline'],
             'footer' => ['footer_tagline', 'footer_description', 'footer_copyright'],
@@ -84,7 +85,8 @@ $tabs = [
     'homepage' => ['Homepage', 'fa-house'],
     'about' => ['About Page', 'fa-circle-info'],
     'healthcard' => ['Health Card Page', 'fa-id-card'],
-    'contact' => ['Contact & Hours', 'fa-phone'],
+    'contact' => ['Contact Info', 'fa-phone'],
+    'card' => ['Health Card Settings', 'fa-id-card'],
     'branding' => ['Branding', 'fa-palette'],
     'nav' => ['Navigation', 'fa-bars'],
     'footer' => ['Footer', 'fa-window-minimize'],
@@ -156,7 +158,25 @@ $tabs = [
         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="healthcard">
         <div class="col-12"><label class="form-label small fw-bold">Health Card Page Heading</label><input type="text" name="card_page_heading" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_page_heading', 'Lurnixe Family Health Card')); ?>"></div>
         <div class="col-12"><label class="form-label small fw-bold">Health Card Page Intro</label><textarea name="card_page_desc" class="form-control" rows="3"><?php echo htmlspecialchars(lx_setting($settings, 'card_page_desc')); ?></textarea></div>
-        <div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Page Text</button><a href="card-designer.php" class="btn btn-outline-primary">Open Card Designer</a></div>
+        <div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Page Text</button><a href="preferences.php?tab=card" class="btn btn-outline-primary">Health Card Settings</a></div>
+    </form>
+
+<?php elseif ($active_tab === 'card'): ?>
+    <form method="POST" action="preferences.php?tab=card" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="card">
+        <div class="col-12"><p class="small text-muted mb-1">These details appear on the official approved Lurnixe Family Health Card (preview, PDF download, and print).</p></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Support Email</label><input type="email" name="card_support_email" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_support_email', $settings['contact_email'] ?? 'support@lurnixehealth.com')); ?>"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Support Phone (optional — blank hides on card)</label><input type="text" name="card_support_phone" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_support_phone', '')); ?>" placeholder="Leave blank if not configured"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Website Address</label><input type="text" name="card_website" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_website', 'www.lurnixehealth.com')); ?>"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Default Validity Duration</label>
+            <select name="card_default_validity_years" class="form-select">
+                <?php $vy = max(1, min(5, intval($settings['card_default_validity_years'] ?? 1))); for ($y = 1; $y <= 5; $y++): ?>
+                    <option value="<?php echo $y; ?>" <?php echo $vy === $y ? 'selected' : ''; ?>><?php echo $y; ?> Year<?php echo $y > 1 ? 's' : ''; ?></option>
+                <?php endfor; ?>
+            </select>
+        </div>
+        <div class="col-md-8"><label class="form-label small fw-bold">Lost Card Instructions (Back Side)</label><input type="text" name="card_terms" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_terms', 'If found, please contact member support.')); ?>"></div>
+        <div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Health Card Settings</button><a href="cards.php" class="btn btn-outline-primary">View Member Cards</a></div>
     </form>
 
 <?php elseif ($active_tab === 'contact'): ?>

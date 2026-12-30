@@ -135,7 +135,7 @@ $contact_faqs = lx_get_faqs($pdo, 'contact', true);
             <div class="lx2-contact-grid">
                 <aside class="lx2-contact-info lx2-reveal" aria-label="Official contact details">
                     <h2 class="lx2-h3 mb-2">Direct Contact</h2>
-                    <p class="small text-muted mb-3">All contact channels below are managed from the Lurnixe Health admin panel.</p>
+                    <p class="small text-muted mb-3">Reach our team directly through any of the official support channels below.</p>
 
                     <div class="d-grid gap-2">
                         <?php if ($c_phone !== ''): ?>

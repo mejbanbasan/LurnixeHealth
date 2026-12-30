@@ -1015,13 +1015,51 @@ body.lx2-page .footer.bg-dark a:hover {
         background: #FFFFFF;
     }
     .lx2-hero-bg, .lx2-hero-scrim { display: none; }
-    .lx2-hero-mobile-media { display: block; }
-    .lx2-hero-content { padding-block: 1.75rem 2.25rem; }
+    .lx2-hero-mobile-media {
+        display: block;
+        max-height: 270px;
+    }
+    .lx2-hero-mobile-media img {
+        max-height: 270px;
+        object-position: center 18%;
+    }
+    .lx2-hero-content {
+        padding-block: 1.5rem 2rem;
+        text-align: center;
+    }
+    .lx2-hero-copy {
+        margin-inline: auto;
+    }
+    .lx2-hero-rule {
+        margin-inline: auto;
+        margin-bottom: 1rem;
+    }
+    .lx2-hero-actions,
+    .lx2-hero-scan,
+    .lx2-mob-btns {
+        justify-content: center;
+    }
+    .lx2-mob-center,
+    .lx2-subhero .lx2-split > div:first-child,
+    .lx2-cta-grid,
+    .lx2-cta-copy {
+        text-align: center;
+        margin-inline: auto;
+    }
+    .lx2-crumb {
+        justify-content: center;
+    }
+    .lx2-checklist {
+        text-align: left;
+    }
     .lx2-intro-grid,
     .lx2-split,
     .lx2-contact-grid,
     .lx2-mv {
         grid-template-columns: minmax(0, 1fr);
+    }
+    .lx2-intro-grid > div:first-child {
+        text-align: center;
     }
     .lx2-intro-points {
         border-left: 0;

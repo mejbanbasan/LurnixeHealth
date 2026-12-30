@@ -12,18 +12,16 @@ require_once __DIR__ . '/includes/card_renderer.php';
 
 $card_cfg = lx_get_card_settings($pdo, $settings);
 $hc_heading = lx_setting($settings, 'card_page_heading', 'Lurnixe Family Health Card');
-$hc_desc = lx_setting($settings, 'card_page_desc', 'A standard CR80 wallet-sized card paired with a QR-linked verification view. Preview both sides of our active design below.');
+$hc_desc = lx_setting($settings, 'card_page_desc', 'A simple wallet-sized health card paired with QR verification. Preview both the front and back below.');
 $card_faqs = lx_get_faqs($pdo, 'health-card', true);
 $sample_member = [
-    'member_id' => 'LFC000000',
-    'name' => 'Priya Nair (Sample)',
-    'blood_group' => 'O+',
-    'validity_date' => date('Y-m-d', strtotime('+' . $card_cfg['validity_years'] . ' year')),
+    'member_id' => 'LFC000004',
+    'name' => 'Ananya Verma',
+    'blood_group' => 'AB+',
+    'validity_date' => '2027-09-30',
     'status' => 'active',
-    'emergency_mobile' => '+91 00000 00000',
+    'emergency_mobile' => '',
 ];
-$concepts = lx_card_concepts_meta();
-$active_meta = $concepts[$card_cfg['template']] ?? $concepts['concept_a'];
 echo lx_render_card_styles();
 ?>
 
@@ -39,19 +37,16 @@ echo lx_render_card_styles();
                             <li aria-current="page">Health Card</li>
                         </ol>
                     </nav>
-                    <span class="lx2-kicker">Active Design &bull; <?php echo htmlspecialchars($active_meta['short']); ?></span>
+                    <span class="lx2-kicker">Family Health Card</span>
                     <h1 class="lx2-h1" style="font-size: clamp(2rem, 3.6vw, 3rem);"><?php echo htmlspecialchars($hc_heading); ?></h1>
                     <p class="lx2-lead"><?php echo htmlspecialchars($hc_desc); ?></p>
-                    <div class="d-flex flex-wrap gap-3 mb-4">
+                    <div class="d-flex flex-wrap gap-3 mb-2 lx2-mob-btns">
                         <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry" class="lx2-btn lx2-btn-green">Request Enrollment</a>
                         <a href="<?php echo BASE_URL; ?>scanner.php" class="lx2-btn lx2-btn-outline">
                             <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
                             <span>Scan Existing Card</span>
                         </a>
                     </div>
-                    <p class="small text-muted mb-0">
-                        <strong>Physical spec:</strong> CR80 ID-1 (85.60 &times; 53.98 mm &bull; 300 DPI print-ready ratio) &bull; Double-sided PVC layout
-                    </p>
                 </div>
 
                 <!-- Interactive Front/Back Card Preview (Active Shared Template) -->
@@ -72,7 +67,7 @@ echo lx_render_card_styles();
                             </div>
                         </div>
                     </div>
-                    <p class="lx2-card-note">Public demonstration uses fictional sample details and a non-scannable sample QR graphic.</p>
+                    <p class="lx2-card-note">Sample preview only. Not an active member card or scannable QR code.</p>
                 </div>
             </div>
         </div>
@@ -131,7 +126,7 @@ echo lx_render_card_styles();
                 <article class="lx2-process-step">
                     <div class="lx2-step-idx">03</div>
                     <h3>Card &amp; QR generated</h3>
-                    <p>Your CR80 card and unique QR code are created with your configured validity period.</p>
+                    <p>Your family health card and unique QR code are created with your configured validity period.</p>
                 </article>
                 <article class="lx2-process-step">
                     <div class="lx2-step-idx">04</div>

@@ -71,7 +71,7 @@ if (!function_exists('lx_default_services')) {
             [
                 'id' => 0,
                 'title' => 'Family Health Card',
-                'short_desc' => 'A wallet-sized CR80 membership card paired with a unique LFC Member ID and clear validity status.',
+                'short_desc' => 'A wallet-sized membership card paired with a unique LFC Member ID and clear validity status.',
                 'full_desc' => 'Every registered member receives a physical card and linked online profile so core identification details are easy to carry.',
                 'how_it_helps' => 'Keeps member ID, blood group, and QR lookup ready whenever you carry your wallet.',
                 'category' => 'Health Card',
@@ -180,7 +180,7 @@ if (!function_exists('lx_get_services')) {
 if (!function_exists('lx_default_faqs')) {
     function lx_default_faqs(string $pageKey = 'home'): array {
         $all = [
-            ['page_key' => 'home', 'category' => 'General', 'question' => 'What is Lurnixe Health?', 'answer' => 'Lurnixe Health is a family health card platform that combines a physical CR80 card with a QR-linked profile, helping families organize basic identification, linked family details, and support inquiries in one place.'],
+            ['page_key' => 'home', 'category' => 'General', 'question' => 'What is Lurnixe Health?', 'answer' => 'Lurnixe Health is a family health card platform that combines a physical wallet-sized health card with a QR-linked profile, helping families organize basic identification, linked family details, and support inquiries in one place.'],
             ['page_key' => 'home', 'category' => 'Enrollment', 'question' => 'How do I apply for a health card?', 'answer' => 'Submit a Health Card Enrollment request on our Contact page or reach our support team by phone or WhatsApp. Our administration desk will assist with registration and issuing your LFC Member ID.'],
             ['page_key' => 'home', 'category' => 'QR & Card', 'question' => 'How can I scan my health card?', 'answer' => 'Open the QR Scanner page using the navigation menu or the central Scan button on mobile. Point your camera at the QR code or upload a saved card image to open the member verification view.'],
             ['page_key' => 'home', 'category' => 'Appointments', 'question' => 'Does submitting an appointment form book my slot immediately?', 'answer' => 'No. The form creates an appointment request only. Our team reviews your preferred timing and confirms availability directly with you.'],
@@ -220,27 +220,26 @@ if (!function_exists('lx_get_faqs')) {
 if (!function_exists('lx_get_card_settings')) {
     function lx_get_card_settings(PDO $pdo, ?array $settings = null): array {
         if ($settings === null) $settings = lx_get_settings($pdo);
-        $template = $settings['card_template'] ?? 'concept_a';
-        if (!in_array($template, ['concept_a', 'concept_b', 'concept_c'], true)) {
-            $template = 'concept_a';
-        }
+        $phone = lx_setting($settings, 'card_support_phone', lx_setting($settings, 'contact_phone', ''));
+        if (function_exists('lx_is_fake_phone') && lx_is_fake_phone($phone)) $phone = '';
         return [
-            'template' => $template,
-            'heading' => lx_setting($settings, 'card_heading', 'Family Health Card'),
+            'template' => 'approved',
+            'heading' => lx_setting($settings, 'card_heading', 'FAMILY HEALTH CARD'),
             'sub_label' => lx_setting($settings, 'card_sub_label', 'Digital & Physical Member ID'),
-            'primary_color' => lx_setting($settings, 'card_primary_color', '#073B4C'),
-            'accent_color' => lx_setting($settings, 'card_accent_color', '#20AD68'),
-            'secondary_color' => lx_setting($settings, 'card_secondary_color', '#126C87'),
-            'support_phone' => lx_setting($settings, 'card_support_phone', lx_setting($settings, 'contact_phone', '')),
-            'support_email' => lx_setting($settings, 'card_support_email', lx_setting($settings, 'contact_email', '')),
+            'primary_color' => '#073B4C',
+            'accent_color' => '#20AD68',
+            'secondary_color' => '#126C87',
+            'support_phone' => $phone,
+            'support_email' => lx_setting($settings, 'card_support_email', lx_setting($settings, 'contact_email', 'support@lurnixehealth.com')),
             'website' => lx_setting($settings, 'card_website', 'www.lurnixehealth.com'),
-            'back_instructions' => lx_setting($settings, 'card_back_instructions', 'Scan the QR code to verify current card status, validity date, and emergency contact details.'),
-            'card_terms' => lx_setting($settings, 'card_terms', 'This card is for member identification and profile lookup only. Public scan view hides sensitive medical notes. If found, please contact the support desk.'),
+            'back_instructions' => lx_setting($settings, 'card_back_instructions', 'Check card status and validity.'),
+            'back_lost_text' => lx_setting($settings, 'card_terms', 'If found, please contact member support.'),
+            'card_terms' => lx_setting($settings, 'card_terms', 'If found, please contact member support.'),
             'validity_years' => max(1, min(5, intval($settings['card_default_validity_years'] ?? 1))),
-            'show_blood_group' => ($settings['card_show_blood_group'] ?? '1') === '1',
-            'show_photo' => ($settings['card_show_photo'] ?? '1') === '1',
-            'show_qr_front' => ($settings['card_show_qr_front'] ?? '0') === '1',
-            'show_family_note' => ($settings['card_show_family_note'] ?? '1') === '1',
+            'show_blood_group' => true,
+            'show_photo' => true,
+            'show_qr_front' => false,
+            'show_family_note' => true,
             'logo_path' => lx_setting($settings, 'logo_path', 'assets/images/logo.png'),
         ];
     }

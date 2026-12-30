@@ -1,7 +1,8 @@
 <?php
 /**
- * Lurnixe Health - Unified CR80 Print, PDF & PNG Card Generator
- * Powered by the single shared includes/card_renderer.php template.
+ * Lurnixe Health — Simplified Official Card Preview, Download & Print (Phase 3)
+ * Only TWO primary actions: DOWNLOAD CARD (2-page CR80 PDF) and PRINT CARD.
+ * Scales proportionally on ALL mobile viewports (320px–1920px) with zero clipping.
  */
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/db.php';
@@ -16,29 +17,19 @@ if (!isset($_SESSION['admin_id']) && !isset($_SESSION['member_id'])) {
 }
 
 $member_id = sanitize_input($_GET['id'] ?? '');
-$side_filter = $_GET['side'] ?? 'both';
-if (!in_array($side_filter, ['both', 'front', 'back'], true)) $side_filter = 'both';
-$concept_override = $_GET['concept'] ?? '';
-
 if ($member_id === '') die('Error: No member ID provided.');
 
 $settings = lx_get_settings($pdo);
 $card_cfg = lx_get_card_settings($pdo, $settings);
-if (in_array($concept_override, ['concept_a', 'concept_b', 'concept_c'], true)) {
-    $card_cfg['template'] = $concept_override;
-}
 
 $stmt = $pdo->prepare("SELECT * FROM members WHERE member_id = ?");
 $stmt->execute([$member_id]);
 $member = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$member) die('Error: Member not found.');
 
-$is_sample_qr = empty($member['qr_code']) || !file_exists(__DIR__ . '/../' . $member['qr_code']);
 if (!empty($member['photo']) && !file_exists(__DIR__ . '/../' . $member['photo'])) {
     $member['photo'] = '';
 }
-$concepts = lx_card_concepts_meta();
-$active_meta = $concepts[$card_cfg['template']] ?? $concepts['concept_a'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -47,83 +38,188 @@ $active_meta = $concepts[$card_cfg['template']] ?? $concepts['concept_a'];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Health Card - <?php echo htmlspecialchars($member['member_id']); ?> | Lurnixe Health</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <?php echo lx_render_card_styles(); ?>
     <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
         body {
             margin: 0;
-            padding: 28px 16px 60px;
-            background: #EFF4F7;
+            padding: 24px 16px 56px;
+            background: #F1F6F8;
             font-family: 'Inter', sans-serif;
-            color: #102F3A;
+            color: #0B2C3D;
+            overflow-x: clip;
         }
-        .toolbar {
+        .lx-cp-wrap {
             max-width: 900px;
-            margin: 0 auto 24px;
+            margin: 0 auto;
+        }
+        .lx-cp-bar {
             background: #FFFFFF;
             border: 1px solid #DCE6EB;
-            border-radius: 14px;
-            padding: 14px 18px;
+            border-radius: 16px;
+            padding: 18px 20px;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            box-shadow: 0 4px 16px rgba(7, 59, 76, 0.06);
+            gap: 14px;
+            margin-bottom: 28px;
+            box-shadow: 0 4px 18px rgba(7, 59, 76, 0.05);
         }
-        .tb-btn {
+        .lx-cp-name {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #073B4C;
+            margin: 0;
+        }
+        .lx-cp-id {
+            font-size: 0.85rem;
+            color: #506873;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+        .lx-cp-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        .lx-cp-btn {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 9px 14px;
-            border-radius: 9px;
-            border: 1px solid #C9DAE2;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 1.5px solid #C8D9E1;
             background: #FFFFFF;
             color: #073B4C;
             font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 13px;
+            font-size: 0.9rem;
             font-weight: 700;
             cursor: pointer;
             text-decoration: none;
+            transition: transform 0.15s ease, background-color 0.15s ease;
         }
-        .tb-btn.is-primary { background: #073B4C; color: #FFFFFF; border-color: #073B4C; }
-        .tb-btn.is-green { background: #087C55; color: #FFFFFF; border-color: #087C55; }
-        .stage {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+        .lx-cp-btn:active { transform: scale(0.98); }
+        .lx-cp-btn.is-download {
+            background: #087C55;
+            border-color: #087C55;
+            color: #FFFFFF;
+        }
+        .lx-cp-btn.is-download:hover { background: #066344; }
+        .lx-cp-btn.is-print {
+            background: #073B4C;
+            border-color: #073B4C;
+            color: #FFFFFF;
+        }
+        .lx-cp-btn.is-print:hover { background: #126C87; }
+        .lx-cp-grid {
+            display: grid;
             gap: 28px;
-            overflow-x: auto;
         }
-        .side-label {
-            font-size: 11px;
+        .lx-cp-label {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.78rem;
             font-weight: 800;
             letter-spacing: 0.1em;
             text-transform: uppercase;
             color: #506873;
-            margin-bottom: 8px;
             text-align: center;
+            margin-bottom: 10px;
         }
-        @page { size: 85.6mm 53.98mm; margin: 0; }
-        @media print {
-            body { background: #FFFFFF !important; padding: 0 !important; margin: 0 !important; }
-            .toolbar, .side-label { display: none !important; }
-            .stage { gap: 0 !important; }
-            .print-sheet {
-                width: 85.6mm !important;
-                height: 53.98mm !important;
-                page-break-after: always;
-                break-after: page;
-                overflow: hidden;
+        .lx-cp-backlink {
+            text-align: center;
+            margin-top: 24px;
+        }
+        .lx-cp-backlink a {
+            color: #126C87;
+            font-weight: 700;
+            font-size: 0.9rem;
+            text-decoration: none;
+        }
+        @media (max-width: 600px) {
+            body { padding: 14px 12px 44px; }
+            .lx-cp-bar {
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+                padding: 16px 14px;
             }
-            .print-sheet:last-child { page-break-after: auto; }
-            .lx-cr80.is-print-fixed {
+            .lx-cp-actions {
+                width: 100%;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 8px;
+            }
+            .lx-cp-btn {
+                width: 100%;
+                min-width: 0;
+                padding: 10px 10px;
+                font-size: 0.82rem;
+                white-space: nowrap;
+            }
+        }
+        @media (max-width: 360px) {
+            .lx-cp-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Exact physical CR80 2-page print CSS (independent of mobile scale!) */
+        @page {
+            size: 85.6mm 53.98mm;
+            margin: 0;
+        }
+        @media print {
+            html, body {
+                width: 85.6mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #FFFFFF !important;
+            }
+            .lx-cp-wrap { max-width: none !important; margin: 0 !important; }
+            .lx-cp-bar, .lx-cp-label, .lx-cp-backlink { display: none !important; }
+            .lx-cp-grid { display: block !important; }
+            .lx-print-page {
                 width: 85.6mm !important;
                 height: 53.98mm !important;
+                overflow: hidden !important;
+                position: relative !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .lx-print-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            .lx-card-scale-box {
+                width: 85.6mm !important;
+                height: 53.98mm !important;
+                max-width: none !important;
+                aspect-ratio: auto !important;
                 border-radius: 0 !important;
                 box-shadow: none !important;
-                border: 0 !important;
+                margin: 0 !important;
+            }
+            /* Scale internal 856px x 540px coordinate space cleanly to 85.6mm x 53.98mm (exact 0.1mm/px!) */
+            .lx-card-canvas {
+                width: 856px !important;
+                height: 540px !important;
+                transform: scale(0.37795) !important;
+                transform-origin: top left !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .lx-card-canvas * {
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
@@ -131,62 +227,38 @@ $active_meta = $concepts[$card_cfg['template']] ?? $concepts['concept_a'];
     </style>
 </head>
 <body>
-    <div class="toolbar">
-        <div>
-            <div style="font-weight: 800; color: #073B4C;"><?php echo htmlspecialchars($member['name']); ?> &bull; <code><?php echo htmlspecialchars($member['member_id']); ?></code></div>
-            <div style="font-size: 12px; color: #506873;">Template: <?php echo htmlspecialchars($active_meta['name']); ?> &bull; CR80 (85.60 &times; 53.98 mm)</div>
+    <div class="lx-cp-wrap">
+        <div class="lx-cp-bar">
+            <div>
+                <h1 class="lx-cp-name"><?php echo htmlspecialchars($member['name']); ?></h1>
+                <div class="lx-cp-id">Member ID: <strong><?php echo htmlspecialchars($member['member_id']); ?></strong></div>
+            </div>
+            <div class="lx-cp-actions">
+                <a href="download-card-pdf.php?id=<?php echo urlencode($member['member_id']); ?>" class="lx-cp-btn is-download">
+                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
+                    <span>Download Card</span>
+                </a>
+                <button type="button" class="lx-cp-btn is-print" onclick="window.print()">
+                    <i class="fa-solid fa-print" aria-hidden="true"></i>
+                    <span>Print Card</span>
+                </button>
+            </div>
         </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-            <a href="?id=<?php echo urlencode($member_id); ?>&side=both" class="tb-btn">Both Sides</a>
-            <a href="?id=<?php echo urlencode($member_id); ?>&side=front" class="tb-btn">Front Only</a>
-            <a href="?id=<?php echo urlencode($member_id); ?>&side=back" class="tb-btn">Back Only</a>
-            <button type="button" class="tb-btn is-primary" onclick="window.print()"><i class="fa-solid fa-print"></i> Print / Save PDF</button>
-            <button type="button" class="tb-btn is-green" id="dlPngBtn"><i class="fa-solid fa-download"></i> Download PNG</button>
-            <a href="cards.php" class="tb-btn"><i class="fa-solid fa-arrow-left"></i> Back</a>
+
+        <div class="lx-cp-grid">
+            <div class="lx-print-page">
+                <div class="lx-cp-label">Front Side</div>
+                <?php echo lx_render_card_face('front', $member, $card_cfg, ['is_sample' => false]); ?>
+            </div>
+            <div class="lx-print-page">
+                <div class="lx-cp-label">Back Side</div>
+                <?php echo lx_render_card_face('back', $member, $card_cfg, ['is_sample' => false]); ?>
+            </div>
+        </div>
+
+        <div class="lx-cp-backlink">
+            <a href="members.php"><i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Back to Members</a>
         </div>
     </div>
-
-    <div class="stage">
-        <?php if ($side_filter === 'both' || $side_filter === 'front'): ?>
-            <div class="print-sheet" id="cardFrontSheet">
-                <div class="side-label">Front Side (85.60 &times; 53.98 mm)</div>
-                <?php echo lx_render_card_face('front', $member, $card_cfg, ['is_sample' => $is_sample_qr, 'print_fixed' => true]); ?>
-            </div>
-        <?php endif; ?>
-
-        <?php if ($side_filter === 'both' || $side_filter === 'back'): ?>
-            <div class="print-sheet" id="cardBackSheet">
-                <div class="side-label">Back Side (85.60 &times; 53.98 mm)</div>
-                <?php echo lx_render_card_face('back', $member, $card_cfg, ['is_sample' => $is_sample_qr, 'print_fixed' => true]); ?>
-            </div>
-        <?php endif; ?>
-    </div>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script>
-    document.getElementById('dlPngBtn').addEventListener('click', async function () {
-        if (!window.html2canvas) {
-            alert('PNG export library could not load. Please use Print / Save PDF instead.');
-            return;
-        }
-        const btn = this;
-        const orig = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = 'Rendering...';
-        try {
-            const target = document.querySelector('.lx-cr80');
-            const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#FFFFFF' });
-            const link = document.createElement('a');
-            link.download = 'LurnixeCard-<?php echo preg_replace('/[^A-Za-z0-9_-]/', '', $member['member_id']); ?>-<?php echo $side_filter; ?>.png';
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-        } catch (err) {
-            alert('Could not render PNG automatically. Use Print / Save PDF.');
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = orig;
-        }
-    });
-    </script>
 </body>
 </html>
