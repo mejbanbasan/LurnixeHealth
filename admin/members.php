@@ -35,6 +35,7 @@ $csrf = get_csrf_token();
             <select class="form-select rounded-2" id="filterStatus">
                 <option value="">All Statuses</option>
                 <option value="active" <?php echo (($_GET['status'] ?? '') === 'active') ? 'selected' : ''; ?>>Active</option>
+                <option value="pending" <?php echo (($_GET['status'] ?? '') === 'pending') ? 'selected' : ''; ?>>Pending Payment</option>
                 <option value="expired" <?php echo (($_GET['status'] ?? '') === 'expired') ? 'selected' : ''; ?>>Expired</option>
                 <option value="suspended" <?php echo (($_GET['status'] ?? '') === 'suspended') ? 'selected' : ''; ?>>Suspended</option>
                 <option value="deactivated" <?php echo (($_GET['status'] ?? '') === 'deactivated') ? 'selected' : ''; ?>>Deactivated</option>

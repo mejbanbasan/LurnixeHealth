@@ -23,7 +23,7 @@ $logo_path = $settings['logo_path'] ?? '';
 $footer_tagline = $settings['footer_tagline'] ?? 'Providing quality healthcare solutions for families.';
 $footer_copyright = $settings['footer_copyright'] ?? ('&copy; ' . date('Y') . ' Lurnixe Health. All Rights Reserved.');
 $footer_description = $settings['footer_description'] ?? 'Lurnixe Health is dedicated to making healthcare smarter, simpler, and more accessible. Our Digital Family Health Card integrates patient records with local medical providers for seamless access.';
-$contact_phone = $settings['contact_phone'] ?? '+1 (800) 123-4567';
+$contact_phone = $settings['contact_phone'] ?? '';
 $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
 $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 400, Medical District, NY 10016';
 ?>

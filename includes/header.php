@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/security_headers.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/cms_helpers.php';
 
@@ -18,7 +19,7 @@ $favicon_path = $settings['favicon_path'] ?? '';
 $meta_title = $settings['meta_title'] ?? ($site_name . ' - ' . $site_tagline);
 $meta_description = isset($page_description) ? $page_description : ($settings['meta_description'] ?? 'Lurnixe Health Family Health Card Management System - Smart. Simple. Secure.');
 $meta_keywords = $settings['meta_keywords'] ?? 'health card, medical card';
-$contact_phone = $settings['contact_phone'] ?? '+1 (800) 123-4567';
+$contact_phone = $settings['contact_phone'] ?? '';
 $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
 $canonical_url = isset($page_canonical) ? $page_canonical : (BASE_URL . ltrim(basename($_SERVER['PHP_SELF'] ?? 'index.php'), '/'));
 $og_image = isset($page_og_image) ? $page_og_image : (isset($page_og_image_rel) ? BASE_URL . ltrim($page_og_image_rel, '/') : (BASE_URL . 'assets/images/logo.png'));

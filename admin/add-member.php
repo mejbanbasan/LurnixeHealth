@@ -240,7 +240,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <div class="col-md-6"><strong>Allergies:</strong> ${esc(g('w_allergies'))}</div>
                         <div class="col-12"><strong>Health Notes:</strong> ${esc(g('w_hinfo'))}</div>
                         <div class="col-md-4"><strong>Validity:</strong> ${yrs} year(s) (thru ${esc(expStr)})</div>
-                        <div class="col-md-4"><strong>Status on Save:</strong> Active</div>
+                        <div class="col-md-4"><strong>Status on Save:</strong> ${paid ? '<span class="text-success fw-semibold">Active</span>' : '<span class="text-warning-emphasis fw-semibold">Pending Payment (Inactive)</span>'}</div>
                         <div class="col-md-4"><strong>Payment:</strong> ${payBadge}</div>
                         <div class="col-12 pt-2 border-top"><strong>Family Members (${famRows.length}):</strong> ${famRows.length ? '<ul class="mb-0 mt-1 ps-3">' + famListHtml + '</ul>' : famListHtml}</div>
                     </div>

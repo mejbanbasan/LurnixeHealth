@@ -1,775 +1,228 @@
 <?php
 /**
- * Lurnixe Health Card System - Public QR Scan View (Premium Medical Registry Page)
- * June 2026
+ * Lurnixe Health — Privacy-Protected QR Verification Page (Phase 6)
+ *
+ * PUBLIC / UNAUTHENTICATED visitors receive ONLY non-sensitive verification data:
+ *   - Masked name (e.g. "Ananya V.")
+ *   - Masked Member ID (e.g. "LFC•••007")
+ *   - Membership verification status
+ *   - Validity date
+ *   - Official support details
+ *
+ * NO mobile, email, address, DOB, medical history, allergies, health notes,
+ * photo, family records, or emergency contacts are ever queried or emitted
+ * in unauthorized HTML responses.
+ *
+ * AUTHENTICATED admins (or the matching authorized member session) see the
+ * complete profile.
  */
-$page_title = "Verify Member Profile";
+$page_title = "Card Verification";
+$use_v2_assets = true;
 require_once __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/includes/db.php';
 
+$member_id = trim((string)($_GET['id'] ?? ''));
+$token = trim((string)($_GET['t'] ?? ''));
+
+$is_admin = !empty($_SESSION['admin_id']);
+$is_owner = !empty($_SESSION['member_id']) && $member_id !== '' && hash_equals((string)$_SESSION['member_id'], $member_id);
+$is_authorized = $is_admin || $is_owner;
+
 $member = null;
 $family_members = [];
-$error = "";
+$error = '';
 
-// Retrieve and sanitize the member ID from the GET query parameter
-$member_id = sanitize_input($_GET['id'] ?? '');
-
-if (empty($member_id)) {
-    $error = "Invalid request. No Health Member ID provided.";
+if ($member_id === '' && $token === '') {
+    $error = 'Invalid request. No Health Card reference was provided.';
 } else {
     try {
-        // Query database for the member details
-        $stmt = $pdo->prepare("SELECT * FROM members WHERE member_id = ?");
-        $stmt->execute([$member_id]);
-        $member = $stmt->fetch();
-        
-        if (!$member) {
-            $error = "Health Card not found. Please verify the QR Code or contact administration.";
-        } else {
-            // Fetch linked family members
-            $fam_stmt = $pdo->prepare("SELECT * FROM family_members WHERE member_id = ? ORDER BY id ASC");
-            $fam_stmt->execute([$member_id]);
-            $family_members = $fam_stmt->fetchAll();
+        // Resolve opaque verification token if provided (future-proof QR compatibility)
+        $cols = $is_authorized
+            ? '*'
+            : 'member_id, name, status, payment_status, validity_date';
+
+        if ($token !== '' && preg_match('/^[a-f0-9]{16,64}$/i', $token)) {
+            $stmt = $pdo->prepare("SELECT {$cols} FROM members WHERE verification_token = ?");
+            $stmt->execute([$token]);
+            $member = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         }
-    } catch (PDOException $e) {
-        error_log("Public scan lookup failed: " . $e->getMessage());
-        $error = "An error occurred while retrieving card details. Please try again later.";
+        if (!$member && $member_id !== '' && preg_match('/^[a-z0-9_-]{1,58}[0-9]{6}$/i', $member_id)) {
+            $stmt = $pdo->prepare("SELECT {$cols} FROM members WHERE member_id = ?");
+            $stmt->execute([$member_id]);
+            $member = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+
+        if (!$member) {
+            $error = 'Health Card not found. Please check the QR code or contact Lurnixe Health support.';
+        } elseif ($is_authorized) {
+            // Double-check ownership if matched by token
+            if (!$is_admin && !hash_equals((string)($_SESSION['member_id'] ?? ''), (string)$member['member_id'])) {
+                $is_authorized = false;
+                $member = [
+                    'member_id' => $member['member_id'],
+                    'name' => $member['name'],
+                    'status' => $member['status'],
+                    'payment_status' => $member['payment_status'] ?? 0,
+                    'validity_date' => $member['validity_date'],
+                ];
+            } else {
+                $fam_stmt = $pdo->prepare("SELECT name, relation, dob, blood_group FROM family_members WHERE member_id = ? ORDER BY id ASC");
+                $fam_stmt->execute([$member['member_id']]);
+                $family_members = $fam_stmt->fetchAll(PDO::FETCH_ASSOC);
+            }
+        }
+    } catch (Throwable $e) {
+        error_log("QR verification lookup failed: " . $e->getMessage());
+        $error = 'Unable to verify this card right now. Please try again later.';
     }
 }
+
+$support_email = trim((string)($settings['contact_email'] ?? 'support@lurnixehealth.com'));
+$support_phone = trim((string)($settings['contact_phone'] ?? ''));
+if (function_exists('lx_is_fake_phone') && lx_is_fake_phone($support_phone)) $support_phone = '';
 ?>
 
-<style>
-/* iOS/Android Premium Profile App Layout Styles */
-.verify-profile-container {
-    background-color: #F4F6F7;
-    min-height: 85vh;
-}
-.profile-card-ios {
-    background: #ffffff;
-    border-radius: 20px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
-    border: 1px solid rgba(0, 0, 0, 0.04);
-}
-.profile-avatar-wrapper {
-    position: relative;
-    display: inline-block;
-}
-.verified-badge-pill {
-    background-color: #E8F8F5;
-    color: #1ABC9C;
-    border: 1px solid rgba(26, 188, 156, 0.2);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-.stats-grid-box {
-    background-color: #F8F9FA;
-    border-radius: 12px;
-    padding: 10px;
-    text-align: center;
-    border: 1px solid rgba(0,0,0,0.015);
-    height: 100%;
-}
-.stats-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: #7F8C8D;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 4px;
-}
-.stats-value {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: #2C3E50;
-}
-.secure-banner-box {
-    background-color: #EBF5FB;
-    border-radius: 16px;
-    border: 1px solid rgba(41, 128, 185, 0.15);
-    color: #2980B9;
-    transition: transform 0.2s ease;
-    cursor: pointer;
-}
-.secure-banner-box:hover {
-    transform: translateY(-2px);
-}
-.section-menu-header {
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: #7F8C8D;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    margin-bottom: 8px;
-    margin-left: 5px;
-}
-.menu-list-group {
-    background: #ffffff;
-    border-radius: 16px;
-    overflow: hidden;
-    border: 1px solid rgba(0, 0, 0, 0.04);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
-}
-.menu-item-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 18px;
-    border-bottom: 1px solid #F2F4F4;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-    text-decoration: none;
-    color: inherit;
-}
-.menu-item-row:last-child {
-    border-bottom: none;
-}
-.menu-item-row:hover {
-    background-color: #F8F9FA;
-}
-.menu-item-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.menu-icon-box {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-}
-.menu-title {
-    font-weight: 600;
-    color: #2C3E50;
-    font-size: 0.88rem;
-    margin-bottom: 1px;
-}
-.menu-subtitle {
-    font-size: 0.7rem;
-    color: #7F8C8D;
-}
-.menu-chevron {
-    color: #BDC3C7;
-    font-size: 0.8rem;
-}
-.exit-btn-row {
-    background: #FDEDEC;
-    color: #C0392B;
-    border: 1px solid rgba(192, 57, 43, 0.15);
-    font-weight: 700;
-    border-radius: 16px;
-    transition: background-color 0.2s ease;
-}
-.exit-btn-row:hover {
-    background: #FADBD8;
-}
-.modal-ios-content {
-    border-radius: 20px;
-    border: none;
-    box-shadow: 0 15px 45px rgba(0,0,0,0.15);
-}
-.modal-ios-header {
-    border-bottom: 1px solid #F2F4F4;
-    padding: 20px 24px;
-}
-.modal-ios-body {
-    padding: 24px;
-}
-.modal-ios-footer {
-    border-top: 1px solid #F2F4F4;
-    padding: 16px 24px;
-}
-.verify-profile-container .stats-value {overflow-wrap:anywhere;}
-.verify-profile-container .menu-item-row:focus-visible {outline:3px solid #0879a3;}
-</style>
-
-<div class="verify-profile-container py-4 py-md-5">
-    <div class="container">
-        <?php if (!empty($error)): ?>
-            <div class="row justify-content-center">
-                <div class="col-md-7">
-                    <div class="card border-0 shadow-sm rounded-4 p-5 text-center bg-white" data-aos="zoom-in">
-                        <div class="text-danger mb-4" style="font-size: 4.5rem;">
-                            <i class="fa-solid fa-circle-exclamation animate__animated animate__pulse animate__infinite"></i>
+<main class="lx2-section" style="background: var(--lx2-bg); min-height: 75vh;">
+    <div class="lx2-wrap" style="max-width: 620px;">
+        <?php if ($error !== '' || !$member): ?>
+            <div class="bg-white rounded-4 border p-4 p-md-5 text-center" style="border-color: var(--lx2-border) !important; box-shadow: 0 12px 32px rgba(7,59,76,0.06);">
+                <div class="mx-auto mb-3 d-grid" style="width: 64px; height: 64px; place-items: center; border-radius: 18px; background: #FEF2F2; color: #B42318; font-size: 1.7rem;">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                </div>
+                <h1 class="lx2-h2 mb-2" style="font-size: 1.5rem;">Card Not Verified</h1>
+                <p class="text-muted mb-4"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p>
+                <div class="d-grid gap-2">
+                    <a href="<?php echo BASE_URL; ?>scanner.php" class="lx2-btn lx2-btn-green w-100">
+                        <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                        <span>Scan Another Card</span>
+                    </a>
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=support#inquiry" class="lx2-btn lx2-btn-outline w-100">Contact Support</a>
+                </div>
+            </div>
+        <?php else:
+            $vs = lx_public_verification_state($member);
+            $valid_display = !empty($member['validity_date']) ? format_date($member['validity_date'], 'd M Y') : 'N/A';
+        ?>
+            <div class="bg-white rounded-4 border overflow-hidden mb-4" style="border-color: var(--lx2-border) !important; box-shadow: 0 14px 36px rgba(7,59,76,0.07);">
+                <!-- Header Verification Banner -->
+                <div class="p-4 text-center" style="background: linear-gradient(145deg, #073B4C 0%, #126C87 100%); color: #FFFFFF;">
+                    <div class="small text-uppercase fw-bold mb-2" style="letter-spacing: 0.1em; color: rgba(255,255,255,0.78);">
+                        <?php echo $is_authorized ? 'Authorized Member Record' : 'Public Card Verification'; ?>
+                    </div>
+                    <?php if ($is_authorized):
+                        $has_photo = !empty($member['photo']) && file_exists(__DIR__ . '/' . $member['photo']);
+                    ?>
+                        <div class="mx-auto mb-3 rounded-circle overflow-hidden d-grid" style="width: 96px; height: 96px; place-items: center; background: #EFF8FC; border: 3px solid #FFFFFF; color: #073B4C; font-size: 2rem; font-weight: 800;">
+                            <?php if ($has_photo): ?>
+                                <img src="<?php echo BASE_URL . htmlspecialchars($member['photo'], ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($member['name'], ENT_QUOTES, 'UTF-8'); ?>" style="width:100%;height:100%;object-fit:cover;object-position:center 20%;">
+                            <?php else: ?>
+                                <i class="fa-solid fa-user" aria-hidden="true"></i>
+                            <?php endif; ?>
                         </div>
-                        <h3 class="text-dark fw-bold mb-3">Verification Failed</h3>
-                        <p class="text-muted mb-4"><?php echo $error; ?></p>
-                        <a href="<?php echo BASE_URL; ?>index.php" class="btn btn-success rounded-pill px-5 py-2.5 text-white fw-bold">
-                            <i class="fa-solid fa-house me-2"></i> Go to Homepage
+                        <h1 class="h3 fw-bold mb-2" style="color: #FFFFFF !important;"><?php echo htmlspecialchars($member['name'], ENT_QUOTES, 'UTF-8'); ?></h1>
+                    <?php else: ?>
+                        <div class="mx-auto mb-3 d-grid" style="width: 66px; height: 66px; place-items: center; border-radius: 18px; background: rgba(255,255,255,0.14); color: #7CE8B4; font-size: 1.9rem;">
+                            <i class="fa-solid fa-shield-heart" aria-hidden="true"></i>
+                        </div>
+                        <h1 class="h3 fw-bold mb-2" style="color: #FFFFFF !important;"><?php echo htmlspecialchars(lx_mask_member_name((string)$member['name']), ENT_QUOTES, 'UTF-8'); ?></h1>
+                    <?php endif; ?>
+
+                    <span class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill small fw-bold" style="background: <?php echo $vs['bg']; ?>; color: <?php echo $vs['fg']; ?>; border: 1px solid <?php echo $vs['bd']; ?>;">
+                        <i class="fa-solid <?php echo $vs['icon']; ?>" aria-hidden="true"></i>
+                        <span><?php echo htmlspecialchars($vs['label'], ENT_QUOTES, 'UTF-8'); ?></span>
+                    </span>
+                </div>
+
+                <div class="p-4">
+                    <p class="text-center small text-muted mb-4"><?php echo htmlspecialchars($vs['msg'], ENT_QUOTES, 'UTF-8'); ?></p>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 text-center" style="background: var(--lx2-sky);">
+                                <div class="small text-uppercase fw-bold text-muted" style="font-size: 0.68rem;">Member ID</div>
+                                <div class="fw-bold font-monospace mt-1" style="color: var(--lx2-navy); font-size: 0.96rem;">
+                                    <?php echo htmlspecialchars($is_authorized ? (string)$member['member_id'] : lx_mask_member_id((string)$member['member_id']), ENT_QUOTES, 'UTF-8'); ?>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 text-center" style="background: var(--lx2-mint);">
+                                <div class="small text-uppercase fw-bold text-muted" style="font-size: 0.68rem;">Valid Thru</div>
+                                <div class="fw-bold mt-1" style="color: var(--lx2-green-dark); font-size: 0.96rem;">
+                                    <?php echo htmlspecialchars($valid_display, ENT_QUOTES, 'UTF-8'); ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php if ($is_authorized): ?>
+                        <!-- Authorized Private Details (ONLY rendered for signed-in Admin / Owner) -->
+                        <div class="border-top pt-3 mb-3">
+                            <h2 class="h6 fw-bold mb-2" style="color: var(--lx2-navy);">Authorized Member Details</h2>
+                            <div class="list-group list-group-flush small">
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Payment Status</span><strong class="<?php echo intval($member['payment_status'] ?? 0) === 1 ? 'text-success' : 'text-danger'; ?>"><?php echo intval($member['payment_status'] ?? 0) === 1 ? 'Payment Received' : 'Payment Pending'; ?></strong></div>
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Blood Group</span><strong class="text-danger"><?php echo htmlspecialchars((string)($member['blood_group'] ?? 'N/A'), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Mobile</span><strong><?php echo htmlspecialchars((string)($member['mobile'] ?? '—'), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Email</span><strong><?php echo htmlspecialchars((string)($member['email'] ?: '—'), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">DOB / Gender</span><strong><?php echo htmlspecialchars(trim(($member['dob'] ?? '—') . ' (' . ($member['gender'] ?? '—') . ')'), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Address</span><strong class="text-end"><?php echo htmlspecialchars(trim(($member['address'] ?? '') . ', ' . ($member['city'] ?? '') . ', ' . ($member['state'] ?? '') . ' ' . ($member['pincode'] ?? ''), ', '), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Emergency Contact</span><strong class="text-end"><?php echo htmlspecialchars(trim(($member['emergency_name'] ?? '—') . (!empty($member['emergency_mobile']) ? ' (' . $member['emergency_mobile'] . ')' : '')), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Allergies</span><strong><?php echo htmlspecialchars((string)($member['allergies'] ?: 'None reported'), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <?php if (!empty($member['health_info'])): ?>
+                                    <div class="list-group-item px-0 d-flex justify-content-between gap-2"><span class="text-muted">Health Notes</span><strong class="text-end"><?php echo htmlspecialchars((string)$member['health_info'], ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <?php if (!empty($family_members)): ?>
+                            <h2 class="h6 fw-bold mt-3 mb-2" style="color: var(--lx2-navy);">Linked Family Members</h2>
+                            <div class="d-grid gap-2 mb-3">
+                                <?php foreach ($family_members as $fm): ?>
+                                    <div class="p-2 px-3 rounded-3 d-flex justify-content-between align-items-center small" style="background: var(--lx2-bg); border: 1px solid var(--lx2-border);">
+                                        <div><strong><?php echo htmlspecialchars($fm['name'], ENT_QUOTES, 'UTF-8'); ?></strong> <span class="text-muted">&bull; <?php echo htmlspecialchars($fm['relation'], ENT_QUOTES, 'UTF-8'); ?></span></div>
+                                        <span class="badge bg-white text-dark border"><?php echo htmlspecialchars($fm['blood_group'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($is_admin): ?>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <a href="<?php echo BASE_URL; ?>admin/view-member.php?id=<?php echo urlencode($member['member_id']); ?>" class="lx2-btn lx2-btn-primary lx2-btn-sm flex-grow-1">Open in Admin</a>
+                                <a href="<?php echo BASE_URL; ?>admin/generate-card.php?id=<?php echo urlencode($member['member_id']); ?>" class="lx2-btn lx2-btn-green lx2-btn-sm flex-grow-1">View / Download Card</a>
+                            </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <!-- Privacy Notice for Public QR Scans -->
+                        <div class="p-3 rounded-3 mb-4 small" style="background: #F4F9FB; border: 1px solid #D4E6EE; color: #274C5E;">
+                            <div class="fw-bold mb-1"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i> Privacy Protected</div>
+                            <div>Personal contact details, residential address, date of birth, family records, photographs, and medical notes are restricted to authorized administrators only.</div>
+                        </div>
+
+                        <div class="p-3 rounded-3 mb-4 small" style="background: #FFFFFF; border: 1px solid var(--lx2-border);">
+                            <div class="fw-bold mb-2" style="color: var(--lx2-navy);">Official Lurnixe Health Support</div>
+                            <?php if ($support_email !== ''): ?>
+                                <div><i class="fa-regular fa-envelope me-2 text-primary" aria-hidden="true"></i><a href="mailto:<?php echo htmlspecialchars($support_email, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($support_email, ENT_QUOTES, 'UTF-8'); ?></a></div>
+                            <?php endif; ?>
+                            <?php if ($support_phone !== ''): ?>
+                                <div class="mt-1"><i class="fa-solid fa-phone me-2 text-success" aria-hidden="true"></i><a href="tel:<?php echo htmlspecialchars(preg_replace('/[^0-9+]/', '', $support_phone), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($support_phone, ENT_QUOTES, 'UTF-8'); ?></a></div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="d-grid gap-2">
+                        <a href="<?php echo BASE_URL; ?>scanner.php" class="lx2-btn lx2-btn-green w-100">
+                            <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                            <span>Scan Another Card</span>
                         </a>
+                        <?php if (!$is_authorized): ?>
+                            <a href="<?php echo BASE_URL; ?>admin/login.php" class="lx2-btn lx2-btn-outline w-100">Authorized Staff Sign In</a>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
-        <?php else: ?>
-            
-                            
-
-            <div class="row justify-content-center">
-                <div class="col-md-8 col-lg-6">
-                    
-                    <!-- App Top Header -->
-                    <div class="d-flex justify-content-between align-items-center mb-4 px-2" data-aos="fade-down">
-                        <h3 class="fw-bold mb-0 font-heading text-dark" style="font-size: 1.6rem;">Profile</h3>
-                        <div class="d-flex align-items-center gap-3">
-                            <button class="btn bg-white rounded-circle shadow-sm" type="button" aria-label="Reminders" data-bs-toggle="modal" data-bs-target="#remindersModal"><i class="fa-regular fa-bell"></i></button>
-                            <button class="btn bg-white rounded-circle shadow-sm" type="button" aria-label="Settings" data-bs-toggle="modal" data-bs-target="#settingsModal"><i class="fa-solid fa-gear"></i></button>
-                        </div>
-                    </div>
-                    
-                    <!-- Profile Card (Avatar + Header Info) -->
-                    <div class="profile-card-ios p-4 mb-4 text-center" data-aos="fade-up">
-                        <div class="profile-avatar-wrapper mb-3">
-                            <?php 
-                            $photo_path = $member['photo'];
-                            if (empty($photo_path) || !file_exists(__DIR__ . '/' . $photo_path)) {
-                                echo '<div class="medical-photo-placeholder" style="width: 100px; height: 100px; border-radius: 50%; font-size: 2.2rem; margin: 0 auto; background-color: #EAECEE; display: flex; align-items: center; justify-content: center; color: #BDC3C7;"><i class="fa-solid fa-user"></i></div>';
-                            } else {
-                                echo '<img src="' . BASE_URL . htmlspecialchars($photo_path) . '" alt="' . htmlspecialchars($member['name']) . '" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid #E8F8F5; box-shadow: 0 4px 10px rgba(0,0,0,0.06);">';
-                            }
-                            ?>
-                        </div>
-                        <h4 class="text-dark fw-bold mb-1"><?php echo htmlspecialchars($member['name']); ?></h4>
-                        <p class="text-muted small mb-2"><?php echo !empty($member['email']) ? htmlspecialchars($member['email']) : 'no-email@lurnixehealth.com'; ?> &bull; <?php echo htmlspecialchars($member['mobile']); ?></p>
-                        
-                        <?php
-                        $raw_status = strtolower(trim((string)($member['status'] ?? 'active')));
-                        $is_past_due = !empty($member['validity_date']) && strtotime($member['validity_date']) < strtotime(date('Y-m-d'));
-                        if ($raw_status === 'suspended') {
-                            echo '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-3 py-2 rounded-pill mb-2"><i class="fa-solid fa-ban me-1"></i> Suspended Card</span>';
-                        } elseif ($raw_status === 'expired' || $is_past_due) {
-                            echo '<span class="badge bg-warning bg-opacity-15 text-dark border border-warning px-3 py-2 rounded-pill mb-2"><i class="fa-solid fa-clock me-1"></i> Expired Card</span>';
-                        } else {
-                            echo '<span class="badge verified-badge-pill px-3 py-2 rounded-pill mb-2"><i class="fa-solid fa-circle-check text-success me-1"></i> Active Membership</span>';
-                        }
-                        ?>
-                    </div>
-
-                    <!-- Core Stats Grid (Card ID, Blood Group, Validity) -->
-                    <div class="row g-3 mb-4" data-aos="fade-up" data-aos-delay="50">
-                        <div class="col-4">
-                            <div class="stats-grid-box">
-                                <div class="stats-label">Card ID</div>
-                                <div class="stats-value text-truncate" style="font-size: 0.8rem;" title="<?php echo htmlspecialchars($member['member_id']); ?>"><?php echo htmlspecialchars($member['member_id']); ?></div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="stats-grid-box">
-                                <div class="stats-label">Blood Group</div>
-                                <div class="stats-value text-danger"><i class="fa-solid fa-droplet me-1"></i><?php echo htmlspecialchars($member['blood_group']); ?></div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="stats-grid-box">
-                                <div class="stats-label">Valid until</div><div class="stats-value" style="font-size:0.8rem"><?php echo htmlspecialchars(format_date($member['validity_date'])); ?></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Secure Banner -->
-                    <div class="secure-banner-box d-flex align-items-center gap-3 p-3 mb-4" data-aos="fade-up" data-aos-delay="100" data-bs-toggle="modal" data-bs-target="#securityModal">
-                        <div class="bg-white rounded-circle d-flex align-items-center justify-content-center text-primary shadow-sm" style="width: 40px; height: 40px; min-width: 40px;">
-                            <i class="fa-solid fa-shield-halved fs-5 text-primary"></i>
-                        </div>
-                        <div class="flex-grow-1 text-start">
-                            <h6 class="mb-0 fw-bold" style="font-size: 0.88rem;">Keep Your Profile Secure</h6>
-                            <span class="small opacity-75" style="font-size: 0.75rem;">Tips for protecting your details</span>
-                        </div>
-                        <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                    </div>
-
-                    <!-- My Health Section -->
-                    <div class="mb-4" data-aos="fade-up" data-aos-delay="150">
-                        <div class="section-menu-header">My Health</div>
-                        <div class="menu-list-group">
-                            <!-- Health Records -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#healthRecordsModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-success-subtle text-success">
-                                        <i class="fa-solid fa-file-waveform"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">My Health Records</div>
-                                        <div class="menu-subtitle">View clinical warnings and conditions</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Appointments -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#appointmentsModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-primary-subtle text-primary">
-                                        <i class="fa-solid fa-calendar-check"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">My Appointments</div>
-                                        <div class="menu-subtitle">Check upcoming consults & sessions</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Family -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#familyModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-warning-subtle text-warning">
-                                        <i class="fa-solid fa-people-roof"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">My Family</div>
-                                        <div class="menu-subtitle">Manage linked dependents profiles</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Prescriptions -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#prescriptionsModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-info-subtle text-info">
-                                        <i class="fa-solid fa-receipt"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">My Prescriptions</div>
-                                        <div class="menu-subtitle">View prescription files & records</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Health Reminders -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#remindersModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-danger-subtle text-danger">
-                                        <i class="fa-solid fa-bell"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">Health Reminders</div>
-                                        <div class="menu-subtitle">Medicine & general checkup alerts</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Account Section -->
-                    <div class="mb-4" data-aos="fade-up" data-aos-delay="200">
-                        <div class="section-menu-header">Account</div>
-                        <div class="menu-list-group">
-                            <!-- Personal Info -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#personalInfoModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-primary-subtle text-primary">
-                                        <i class="fa-solid fa-user"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">Personal Information</div>
-                                        <div class="menu-subtitle">Age, gender & emergency contacts</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Address -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#addressModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-success-subtle text-success">
-                                        <i class="fa-solid fa-location-dot"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">Address</div>
-                                        <div class="menu-subtitle">Registered residence details</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Payment Methods -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#paymentsModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-info-subtle text-info">
-                                        <i class="fa-solid fa-credit-card"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">Payment Methods</div>
-                                        <div class="menu-subtitle">Paid validity and premium options</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Settings -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#settingsModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-secondary-subtle text-secondary">
-                                        <i class="fa-solid fa-sliders"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">Settings</div>
-                                        <div class="menu-subtitle">App preferences and setups</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-
-                            <!-- Help & Support -->
-                            <div class="menu-item-row" data-bs-toggle="modal" data-bs-target="#supportModal">
-                                <div class="menu-item-left">
-                                    <div class="menu-icon-box bg-warning-subtle text-warning">
-                                        <i class="fa-solid fa-circle-question"></i>
-                                    </div>
-                                    <div class="text-start">
-                                        <div class="menu-title">Help & Support</div>
-                                        <div class="menu-subtitle">FAQ, support phone & contact portal</div>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right menu-chevron"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Exit Actions (Logout styled row) -->
-                    <div class="mb-5" data-aos="fade-up" data-aos-delay="250">
-                        <a href="<?php echo BASE_URL; ?>index.php" class="btn w-100 menu-item-row exit-btn-row py-3">
-                            <div class="menu-item-left mx-auto">
-                                <i class="fa-solid fa-right-from-bracket"></i>
-                                <span>Logout</span>
-                            </div>
-                        </a>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- ================= MODALS SECTION ================= -->
-
-            <!-- Security Modal -->
-            <div class="modal fade" id="securityModal" tabindex="-1" aria-labelledby="securityModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="securityModalLabel"><i class="fa-solid fa-shield-halved text-primary me-2"></i>Profile Security</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <p>Keep your card and QR code private. Close this page after viewing your details, especially on a shared device.</p>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Health Records Modal -->
-            <div class="modal fade" id="healthRecordsModal" tabindex="-1" aria-labelledby="healthRecordsModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered modal-lg">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="healthRecordsModalLabel"><i class="fa-solid fa-file-waveform text-success me-2"></i>My Health Records</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <!-- Allergy Alerts -->
-                            <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-triangle-exclamation text-danger me-2"></i>Clinical Allergy Warnings</h6>
-                            <?php if (empty($member['allergies']) || strtolower(trim($member['allergies'])) === 'none'): ?>
-                                <div class="p-3 bg-success-subtle text-success rounded-3 border mb-4 d-flex align-items-center gap-2 small">
-                                    <i class="fa-solid fa-circle-check fs-5"></i>
-                                    <span>No known clinical or food allergies declared.</span>
-                                </div>
-                            <?php else: ?>
-                                <div class="p-3 bg-danger-subtle text-danger rounded-3 border mb-4 d-flex align-items-start gap-2 small">
-                                    <i class="fa-solid fa-circle-exclamation fs-5 mt-0.5"></i>
-                                    <div>
-                                        <strong class="d-block mb-1">ALLERGY WARNING:</strong>
-                                        <span><?php echo htmlspecialchars($member['allergies']); ?></span>
-                                    </div>
-                                </div>
-                            <?php endif; ?>
-
-                            <!-- Chronic Conditions / Notes -->
-                            <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-file-waveform text-info me-2"></i>Chronic Conditions & Health Notes</h6>
-                            <?php if (empty($member['health_info']) || strtolower(trim($member['health_info'])) === 'none'): ?>
-                                <div class="p-3 bg-light rounded-3 text-muted small border">
-                                    <i class="fa-solid fa-info-circle me-1 text-primary"></i> No chronic medical conditions or health histories declared.
-                                </div>
-                            <?php else: ?>
-                                <div class="p-3 rounded-3 border" style="background-color: #EBF5FB; border-left: 5px solid #2980B9 !important; color: #1B4F72;">
-                                    <span class="d-block fw-bold mb-1" style="font-size: 0.85rem;">Active Health History:</span>
-                                    <p class="mb-0 small" style="white-space: pre-line;"><?php echo htmlspecialchars($member['health_info']); ?></p>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-success w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Appointments Modal -->
-            <div class="modal fade" id="appointmentsModal" tabindex="-1" aria-labelledby="appointmentsModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="appointmentsModalLabel"><i class="fa-solid fa-calendar-check text-primary me-2"></i>My Appointments</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <p class="text-muted small">You can schedule appointments directly with our partner doctors online.</p>
-                            <div class="p-4 bg-light rounded-3 border text-center mb-3">
-                                <span class="fs-1 text-muted d-block mb-2"><i class="fa-solid fa-calendar-xmark"></i></span>
-                                <span class="small text-muted d-block">Contact the clinic to confirm your appointments.</span>
-                            </div>
-                            <a href="<?php echo BASE_URL; ?>contact.php?request=appointment#inquiry" class="btn btn-outline-primary w-100 rounded-pill fw-bold">
-                                <i class="fa-solid fa-user-doctor me-2"></i>Request an appointment
-                            </a>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Family Modal -->
-            <div class="modal fade" id="familyModal" tabindex="-1" aria-labelledby="familyModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered modal-lg">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="familyModalLabel"><i class="fa-solid fa-people-roof text-warning me-2"></i>My Family Dependents</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <?php if (empty($family_members)): ?>
-                                <div class="text-center text-muted py-5 border rounded-3 bg-light">
-                                    <span class="fs-1 d-block mb-2 text-black-50"><i class="fa-solid fa-users-slash"></i></span>
-                                    <p class="mb-0 small">No dependents or linked family members currently registered under this account.</p>
-                                </div>
-                            <?php else: ?>
-                                <p class="text-muted small mb-3">The following family members are linked to your premium health card registration for clinical checks.</p>
-                                <div class="row g-3">
-                                    <?php foreach ($family_members as $fam): ?>
-                                        <div class="col-md-6">
-                                            <div class="p-3 bg-light rounded-3 border d-flex justify-content-between align-items-center">
-                                                <div>
-                                                    <h6 class="text-dark fw-bold mb-1" style="font-size: 0.9rem;"><?php echo htmlspecialchars($fam['name']); ?></h6>
-                                                    <span class="badge bg-secondary-subtle text-secondary small me-2"><?php echo htmlspecialchars($fam['relation']); ?></span>
-                                                    <span class="text-muted small" style="font-size: 0.75rem;"><?php echo format_date($fam['dob']); ?></span>
-                                                </div>
-                                                <span class="badge bg-danger-subtle text-danger font-heading fw-bold px-2.5 py-1.5"><?php echo htmlspecialchars($fam['blood_group']); ?></span>
-                                            </div>
-                                        </div>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-warning w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Prescriptions Modal -->
-            <div class="modal fade" id="prescriptionsModal" tabindex="-1" aria-labelledby="prescriptionsModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="prescriptionsModalLabel"><i class="fa-solid fa-receipt text-info me-2"></i>My Prescriptions</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start text-center py-4">
-                            <span class="fs-1 text-muted d-block mb-2"><i class="fa-solid fa-prescription-bottle-medical"></i></span>
-                            <h6 class="fw-bold text-dark mb-1">Contact your doctor for prescriptions</h6>
-                            <p class="text-muted small mb-0">Sync your diagnostic reports or prescription files at partner labs or clinics during consultations.</p>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-info w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Reminders Modal -->
-            <div class="modal fade" id="remindersModal" tabindex="-1" aria-labelledby="remindersModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="remindersModalLabel"><i class="fa-solid fa-bell text-danger me-2"></i>Health Reminders</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <p>Personal reminders are not available here. Contact your clinic for your follow-up schedule.</p>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-danger w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Personal Info Modal -->
-            <div class="modal fade" id="personalInfoModal" tabindex="-1" aria-labelledby="personalInfoModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="personalInfoModalLabel"><i class="fa-solid fa-user text-primary me-2"></i>Personal Information</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <div class="row g-3">
-                                <div class="col-6">
-                                    <div class="stats-label">Date of Birth</div>
-                                    <div class="stats-value" style="font-size:0.9rem;"><?php echo format_date($member['dob']); ?></div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="stats-label">Age</div>
-                                    <div class="stats-value" style="font-size:0.9rem;"><?php echo htmlspecialchars($member['age']); ?> Years</div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="stats-label">Gender</div>
-                                    <div class="stats-value" style="font-size:0.9rem;"><?php echo htmlspecialchars($member['gender']); ?></div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="stats-label">Valid Upto</div>
-                                    <div class="stats-value text-success" style="font-size:0.9rem;"><?php echo format_date($member['validity_date']); ?></div>
-                                </div>
-                            </div>
-                            <hr class="my-3">
-                            <h6 class="fw-bold text-danger mb-3"><i class="fa-solid fa-phone-volume me-2"></i>Emergency Contact Details</h6>
-                            <div class="p-3 bg-danger-subtle rounded-3 border">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted font-heading">Primary Contact</span>
-                                    <span class="fw-bold text-dark small"><?php echo htmlspecialchars($member['emergency_name']); ?></span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small text-muted font-heading">Emergency Mobile</span>
-                                    <a href="tel:<?php echo htmlspecialchars($member['emergency_mobile']); ?>" class="fw-bold text-danger small text-decoration-none"><i class="fa-solid fa-phone me-1"></i><?php echo htmlspecialchars($member['emergency_mobile']); ?></a>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Address Modal -->
-            <div class="modal fade" id="addressModal" tabindex="-1" aria-labelledby="addressModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="addressModalLabel"><i class="fa-solid fa-location-dot text-success me-2"></i>Registered Address</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <div class="p-3 bg-light rounded-3 border">
-                                <div class="stats-label mb-1">Residence Address</div>
-                                <div class="stats-value text-dark mb-3" style="font-size: 0.9rem; font-weight: normal;"><?php echo htmlspecialchars($member['address']); ?></div>
-                                <div class="row g-2">
-                                    <div class="col-4">
-                                        <div class="stats-label">City</div>
-                                        <div class="stats-value text-dark" style="font-size: 0.85rem;"><?php echo htmlspecialchars($member['city']); ?></div>
-                                    </div>
-                                    <div class="col-4">
-                                        <div class="stats-label">State</div>
-                                        <div class="stats-value text-dark" style="font-size: 0.85rem;"><?php echo htmlspecialchars($member['state']); ?></div>
-                                    </div>
-                                    <div class="col-4">
-                                        <div class="stats-label">Pincode</div>
-                                        <div class="stats-value text-dark" style="font-size: 0.85rem;"><?php echo htmlspecialchars($member['pincode']); ?></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-success w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Payments Modal -->
-            <div class="modal fade" id="paymentsModal" tabindex="-1" aria-labelledby="paymentsModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="paymentsModalLabel"><i class="fa-solid fa-credit-card text-info me-2"></i>Payment Details</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <p>Payment and renewal information is available from the membership team.</p><a href="contact.php#inquiry">Ask about membership</a>
-                            <a href="<?php echo BASE_URL; ?>admin/generate-card.php?id=<?php echo urlencode($member['member_id']); ?>" target="_blank" rel="noopener" class="btn btn-primary w-100 mt-3 rounded-pill">View Health Card</a>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-info w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Settings Modal -->
-            <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="settingsModalLabel"><i class="fa-solid fa-sliders text-secondary me-2"></i>Preferences & Settings</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <p>To change your profile preferences, contact the support team.</p><a href="contact.php#inquiry">Contact support</a>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-secondary w-100 rounded-pill py-2.5 fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Support Modal -->
-            <div class="modal fade" id="supportModal" tabindex="-1" aria-labelledby="supportModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content modal-ios-content">
-                        <div class="modal-ios-header d-flex justify-content-between align-items-center">
-                            <h5 class="modal-title fw-bold text-dark font-heading" id="supportModalLabel"><i class="fa-solid fa-circle-question text-warning me-2"></i>Help & Support</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-ios-body text-start">
-                            <p>Need help with your card or a record correction?</p>
-                            <a class="btn btn-success" href="contact.php#inquiry">Contact support</a>
-                        </div>
-                        <div class="modal-ios-footer">
-                            <button type="button" class="btn btn-warning w-100 rounded-pill py-2.5 text-white fw-bold" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
         <?php endif; ?>
     </div>
-</div>
+</main>
 
-<script>
-document.querySelectorAll('div[data-bs-toggle="modal"]').forEach(row => {
-    row.tabIndex = 0;
-    row.setAttribute('role', 'button');
-    row.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            row.click();
-        }
-    });
-});
-</script>
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

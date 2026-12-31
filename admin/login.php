@@ -5,6 +5,7 @@
  * lockout protection, session regeneration, and activity logging.
  */
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/security_headers.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/auth.php';

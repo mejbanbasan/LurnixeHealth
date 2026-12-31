@@ -137,9 +137,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Generate unique Member ID
         $member_id = generate_member_id($pdo);
         
+        // Separate payment status and membership status:
+        // Unpaid registrations save as 'pending' (NOT active) until payment is confirmed.
+        $initial_status = ($payment_status === 1) ? 'active' : 'pending';
+
         // Insert member profile
         $sql = "INSERT INTO members (member_id, name, photo, mobile, alt_mobile, email, address, city, state, pincode, dob, age, gender, blood_group, allergies, health_info, emergency_name, emergency_mobile, validity_date, status, payment_status, created_by) 
-                VALUES (:member_id, :name, :photo, :mobile, :alt_mobile, :email, :address, :city, :state, :pincode, :dob, :age, :gender, :blood_group, :allergies, :health_info, :emergency_name, :emergency_mobile, :validity_date, 'active', :payment_status, :created_by)";
+                VALUES (:member_id, :name, :photo, :mobile, :alt_mobile, :email, :address, :city, :state, :pincode, :dob, :age, :gender, :blood_group, :allergies, :health_info, :emergency_name, :emergency_mobile, :validity_date, :status, :payment_status, :created_by)";
         
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
@@ -162,6 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':emergency_name' => $emergency_name,
             ':emergency_mobile' => $emergency_mobile,
             ':validity_date' => $validity_date,
+            ':status' => $initial_status,
             ':payment_status' => $payment_status,
             ':created_by' => $_SESSION['admin_id']
         ]);
@@ -200,8 +205,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         echo json_encode([
             'success' => true,
-            'message' => 'Member registered successfully.',
-            'member_id' => $member_id
+            'message' => $payment_status === 1
+                ? 'Member registered and activated successfully.'
+                : 'Member saved with Payment Pending. Confirm payment before issuing an active health card.',
+            'member_id' => $member_id,
+            'status' => $initial_status,
+            'payment_status' => $payment_status
         ]);
         exit;
         

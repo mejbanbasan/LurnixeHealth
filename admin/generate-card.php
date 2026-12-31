@@ -8,6 +8,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/cms_helpers.php';
+require_once __DIR__ . '/../includes/security_headers.php';
 require_once __DIR__ . '/../includes/card_renderer.php';
 
 if (session_status() === PHP_SESSION_NONE) session_start();
@@ -26,6 +27,15 @@ $stmt = $pdo->prepare("SELECT * FROM members WHERE member_id = ?");
 $stmt->execute([$member_id]);
 $member = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$member) die('Error: Member not found.');
+
+$m_paid = intval($member['payment_status'] ?? 0) === 1;
+$m_status = strtolower(trim((string)($member['status'] ?? 'active')));
+$card_blocked_reason = '';
+if (!$m_paid) {
+    $card_blocked_reason = 'Payment is still pending for this member. Confirm payment in Member Profile before issuing an official active health card.';
+} elseif ($m_status !== 'active') {
+    $card_blocked_reason = 'Official card issuance is restricted while membership status is ' . strtoupper($m_status) . '.';
+}
 
 if (!empty($member['photo']) && !file_exists(__DIR__ . '/../' . $member['photo'])) {
     $member['photo'] = '';
@@ -233,6 +243,7 @@ if (!empty($member['photo']) && !file_exists(__DIR__ . '/../' . $member['photo']
                 <h1 class="lx-cp-name"><?php echo htmlspecialchars($member['name']); ?></h1>
                 <div class="lx-cp-id">Member ID: <strong><?php echo htmlspecialchars($member['member_id']); ?></strong></div>
             </div>
+            <?php if ($card_blocked_reason === ''): ?>
             <div class="lx-cp-actions">
                 <a href="download-card-pdf.php?id=<?php echo urlencode($member['member_id']); ?>" class="lx-cp-btn is-download">
                     <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
@@ -243,8 +254,17 @@ if (!empty($member['photo']) && !file_exists(__DIR__ . '/../' . $member['photo']
                     <span>Print Card</span>
                 </button>
             </div>
+            <?php endif; ?>
         </div>
 
+        <?php if ($card_blocked_reason !== ''): ?>
+            <div style="background:#FFF8E6;border:1.5px solid #F3D9A4;color:#7C4A03;border-radius:14px;padding:24px;text-align:center;margin-bottom:24px;">
+                <i class="fa-solid fa-lock" style="font-size:1.75rem;margin-bottom:10px;display:block;color:#B45309;"></i>
+                <h2 style="font-family:'Plus Jakarta Sans',sans-serif;font-size:1.15rem;margin:0 0 6px;color:#073B4C;">Official Card Issuance Held</h2>
+                <p style="margin:0 0 16px;font-size:0.92rem;"><?php echo htmlspecialchars($card_blocked_reason, ENT_QUOTES, 'UTF-8'); ?></p>
+                <a href="view-member.php?id=<?php echo urlencode($member['member_id']); ?>" class="lx-cp-btn is-print" style="display:inline-flex;">Open Member Profile</a>
+            </div>
+        <?php else: ?>
         <div class="lx-cp-grid">
             <div class="lx-print-page">
                 <div class="lx-cp-label">Front Side</div>
@@ -255,6 +275,7 @@ if (!empty($member['photo']) && !file_exists(__DIR__ . '/../' . $member['photo']
                 <?php echo lx_render_card_face('back', $member, $card_cfg, ['is_sample' => false]); ?>
             </div>
         </div>
+        <?php endif; ?>
 
         <div class="lx-cp-backlink">
             <a href="members.php"><i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Back to Members</a>

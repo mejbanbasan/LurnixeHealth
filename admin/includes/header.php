@@ -3,6 +3,7 @@
  * Lurnixe Health - Modernized Admin Header (Phase 2)
  */
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../includes/security_headers.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/functions.php';

@@ -102,6 +102,11 @@ $status = strtolower($member['status']);
                         <a href="edit-member.php?id=<?php echo $member['member_id']; ?>" class="btn btn-sm btn-outline-warning rounded-pill px-3">
                             <i class="fa-solid fa-user-gear me-1"></i> Edit Details
                         </a>
+                        <?php if (intval($member['payment_status'] ?? 0) === 0): ?>
+                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="confirmMemberPayment('<?php echo htmlspecialchars($member['member_id'], ENT_QUOTES, 'UTF-8'); ?>')">
+                            <i class="fa-solid fa-check-double me-1"></i> Confirm Payment
+                        </button>
+                        <?php endif; ?>
                         
                         <!-- Trigger Renewal Modal -->
                         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#renewCardModal">
@@ -455,4 +460,36 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     });
 });
+
+function confirmMemberPayment(memberId) {
+    Swal.fire({
+        title: 'Confirm Payment?',
+        text: 'This marks payment as received. Eligible pending memberships will activate; suspended or deactivated statuses are preserved.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#087C55',
+        confirmButtonText: 'Yes, Confirm Payment'
+    }).then((res) => {
+        if (!res.isConfirmed) return;
+        showLoader();
+        $.ajax({
+            url: 'ajax/confirm-payment.php',
+            type: 'POST',
+            data: { member_id: memberId, csrf_token: '<?php echo htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8'); ?>' },
+            dataType: 'json',
+            success: function(r) {
+                hideLoader();
+                if (r.success) {
+                    Swal.fire('Confirmed', r.message, 'success').then(() => location.reload());
+                } else {
+                    Swal.fire('Error', r.message || 'Could not confirm payment.', 'error');
+                }
+            },
+            error: function() {
+                hideLoader();
+                Swal.fire('Error', 'Server connection failure.', 'error');
+            }
+        });
+    });
+}
 </script>

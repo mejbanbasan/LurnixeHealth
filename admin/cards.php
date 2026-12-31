@@ -52,7 +52,7 @@ echo lx_render_card_styles();
             <label for="cardStatus" class="form-label small fw-bold mb-1">Status</label>
             <select id="cardStatus" name="status" class="form-select">
                 <option value="">All Statuses</option>
-                <?php foreach (['active' => 'Active', 'expired' => 'Expired', 'suspended' => 'Suspended', 'deactivated' => 'Deactivated'] as $sk => $sl): ?>
+                <?php foreach (['active' => 'Active', 'pending' => 'Pending Payment', 'expired' => 'Expired', 'suspended' => 'Suspended', 'deactivated' => 'Deactivated'] as $sk => $sl): ?>
                     <option value="<?php echo $sk; ?>" <?php echo $status === $sk ? 'selected' : ''; ?>><?php echo $sl; ?></option>
                 <?php endforeach; ?>
             </select>
@@ -75,25 +75,40 @@ echo lx_render_card_styles();
     <div class="row g-4">
         <?php foreach ($members as $m):
             $st = strtolower($m['status']);
+            $is_paid = intval($m['payment_status'] ?? 0) === 1;
+            $can_issue = $is_paid && $st === 'active';
             $m_copy = $m;
             if (!empty($m['photo']) && !file_exists(__DIR__ . '/../' . $m['photo'])) $m_copy['photo'] = '';
         ?>
             <div class="col-md-6 col-xl-4">
                 <div class="adm-card p-3 h-100 d-flex flex-column gap-3">
-                    <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
                         <div class="min-w-0">
                             <div class="fw-bold text-truncate" style="color: var(--adm-navy);"><?php echo htmlspecialchars($m['name']); ?></div>
                             <code class="small"><?php echo htmlspecialchars($m['member_id']); ?></code>
                         </div>
-                        <span class="badge badge-<?php echo $st; ?> rounded-pill"><?php echo strtoupper($st); ?></span>
+                        <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                            <span class="badge badge-<?php echo $st; ?> rounded-pill"><?php echo strtoupper($st); ?></span>
+                            <?php if (!$is_paid): ?>
+                                <span class="badge bg-warning-subtle text-dark border border-warning rounded-pill" style="font-size:0.65rem;">PAYMENT PENDING</span>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
                     <?php echo lx_render_card_face('front', $m_copy, $card_cfg, ['is_sample' => false]); ?>
 
+                    <?php if ($can_issue): ?>
                     <div class="d-grid gap-2 mt-auto" style="grid-template-columns: 1fr 1fr;">
                         <a href="generate-card.php?id=<?php echo urlencode($m['member_id']); ?>" class="btn btn-sm btn-primary"><i class="fa-solid fa-eye me-1"></i> Preview / Print</a>
                         <a href="download-card-pdf.php?id=<?php echo urlencode($m['member_id']); ?>" class="btn btn-sm btn-success"><i class="fa-solid fa-file-arrow-down me-1"></i> Download PDF</a>
                     </div>
+                    <?php else: ?>
+                    <div class="mt-auto">
+                        <a href="view-member.php?id=<?php echo urlencode($m['member_id']); ?>" class="btn btn-sm btn-outline-warning w-100 fw-semibold">
+                            <i class="fa-solid fa-lock me-1"></i> <?php echo !$is_paid ? 'Confirm Payment to Issue Card' : 'Manage Status in Profile'; ?>
+                        </a>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php endforeach; ?>

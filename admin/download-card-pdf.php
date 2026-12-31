@@ -35,6 +35,10 @@ if (!$member) {
     http_response_code(404);
     die('Member not found.');
 }
+if (intval($member['payment_status'] ?? 0) !== 1 || strtolower(trim((string)($member['status'] ?? ''))) !== 'active') {
+    http_response_code(403);
+    die('Official PDF card cannot be issued while payment is pending or membership is not active.');
+}
 
 if (!class_exists('TCPDF')) {
     http_response_code(500);
