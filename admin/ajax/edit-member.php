@@ -249,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         error_log("Failed to update member details: " . $e->getMessage());
-        echo json_encode(['success' => false, 'message' => 'Database operation failed: ' . $e->getMessage()]);
+        echo json_encode(['success' => false, 'message' => 'A database error occurred while updating member details.']);
         exit;
     }
 } else {

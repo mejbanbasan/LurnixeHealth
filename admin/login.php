@@ -21,7 +21,7 @@ if (!empty($_COOKIE['remember_admin']) && !isset($_SESSION['admin_id'])) {
     if (count($parts) === 2) {
         $cookie_admin_id = $parts[0];
         $cookie_signature = $parts[1];
-        $expected_signature = hash_hmac('sha256', $cookie_admin_id, 'LURNIXE_COOKIE_KEY_2026');
+        $expected_signature = hash_hmac('sha256', $cookie_admin_id, defined('REMEMBER_SECRET') ? REMEMBER_SECRET : hash('sha256', (defined('DB_PASS') ? DB_PASS : '') . '|LURNIXE_RM_2026'));
         if (hash_equals($expected_signature, $cookie_signature)) {
             try {
                 $stmt = $pdo->prepare("SELECT * FROM admins WHERE id = ? AND status = 'active'");
@@ -84,8 +84,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                         log_activity($pdo, $admin['id'], 'login_success', null, "Admin logged in");
 
                         if ($remember) {
-                            $signature = hash_hmac('sha256', $admin['id'], 'LURNIXE_COOKIE_KEY_2026');
-                            setcookie('remember_admin', $admin['id'] . '|' . $signature, time() + (30 * 24 * 3600), '/', '', false, true);
+                            $rm_secret = defined('REMEMBER_SECRET') ? REMEMBER_SECRET : hash('sha256', (defined('DB_PASS') ? DB_PASS : '') . '|LURNIXE_RM_2026');
+                            $signature = hash_hmac('sha256', $admin['id'], $rm_secret);
+                            $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+                            setcookie('remember_admin', $admin['id'] . '|' . $signature, [
+                                'expires' => time() + (30 * 24 * 3600),
+                                'path' => '/',
+                                'secure' => $is_https,
+                                'httponly' => true,
+                                'samesite' => 'Lax',
+                            ]);
                         }
                         header("Location: " . BASE_URL . "admin/dashboard.php");
                         exit;

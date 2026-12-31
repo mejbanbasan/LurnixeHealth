@@ -44,12 +44,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         
-        // Delete uploaded files
-        if (!empty($member['photo']) && file_exists(__DIR__ . '/../../' . $member['photo'])) {
-            unlink(__DIR__ . '/../../' . $member['photo']);
-        }
-        if (!empty($member['qr_code']) && file_exists(__DIR__ . '/../../' . $member['qr_code'])) {
-            unlink(__DIR__ . '/../../' . $member['qr_code']);
+        // Delete uploaded files safely (only within uploads/)
+        $rootDir = realpath(__DIR__ . '/../../');
+        foreach (['photo' => 'uploads/members/', 'qr_code' => 'uploads/qrcodes/'] as $k => $prefix) {
+            $rel = (string)($member[$k] ?? '');
+            if ($rel !== '' && strpos($rel, $prefix) === 0 && !str_contains($rel, '..')) {
+                $target = realpath($rootDir . '/' . $rel);
+                if ($target && strpos(str_replace('\\', '/', $target), str_replace('\\', '/', $rootDir . '/' . $prefix)) === 0 && is_file($target)) {
+                    @unlink($target);
+                }
+            }
         }
         
         // Delete member record (foreign key cascades will clear family members and renewals)
@@ -64,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
     } catch (PDOException $e) {
         error_log("Failed to delete member: " . $e->getMessage());
-        echo json_encode(['success' => false, 'message' => 'Database operation failed: ' . $e->getMessage()]);
+        echo json_encode(['success' => false, 'message' => 'A database error occurred while deleting the member.']);
         exit;
     }
 } else {

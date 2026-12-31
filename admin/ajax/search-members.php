@@ -114,6 +114,6 @@ try {
         "recordsTotal" => 0,
         "recordsFiltered" => 0,
         "data" => [],
-        "error" => "Database query error: " . $e->getMessage()
+        "error" => "A database error occurred while loading members."
     ]);
 }

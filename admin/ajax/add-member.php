@@ -51,8 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $health_info = trim($_POST['health_info'] ?? '');
     
     // Card Settings
-    $validity = intval($_POST['validity'] ?? 1);
-    $payment_status = isset($_POST['payment_status']) ? 1 : 0;
+    $validity = max(1, min(5, intval($_POST['validity'] ?? 1)));
+    $payment_status = (!empty($_POST['payment_status']) && $_POST['payment_status'] !== '0') ? 1 : 0;
     
     // 3. Validation
     if (empty($name) || empty($gender) || empty($dob) || empty($mobile) || empty($addr_line1) || empty($city) || empty($state) || empty($pincode) || empty($blood_group) || empty($emergency_name) || empty($emergency_mobile)) {
@@ -214,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         error_log("Failed to register member: " . $e->getMessage());
-        echo json_encode(['success' => false, 'message' => 'Database operation failed: ' . $e->getMessage()]);
+        echo json_encode(['success' => false, 'message' => 'A database error occurred while saving the member. Please try again.']);
         exit;
     }
 } else {

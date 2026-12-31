@@ -310,7 +310,8 @@ require_once __DIR__ . '/includes/header.php';
     </div>
 </div>
 
-<!-- Load stable html5-qrcode CDN from cdnjs -->
+<!-- Load local jsQR for reliable SVG/PNG/JPG/PDF QR decoding + html5-qrcode for live camera -->
+<script src="<?php echo BASE_URL; ?>assets/js/lib/jsQR.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 
 <script>
@@ -340,17 +341,19 @@ require_once __DIR__ . '/includes/header.php';
         for (const id of ['laser','overlay']) byId(id).style.display = live ? 'block' : 'none';
     }
 
-    if (!window.Html5Qrcode) {
+    const hasHtml5 = !!window.Html5Qrcode;
+    const hasJsQR = typeof window.jsQR === 'function';
+    if (!hasHtml5 && !hasJsQR) {
         message('Scanner unavailable.', 'Check your internet connection and reload this page.');
         tap.querySelector('span').textContent = 'Reload scanner';
         tap.onclick = () => location.reload();
         upload.disabled = true;
         return;
     }
-    const scanner = new Html5Qrcode('reader', {
+    const scanner = hasHtml5 ? new Html5Qrcode('reader', {
         formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
         useBarCodeDetectorIfSupported: false
-    });
+    }) : null;
 
     function release() {
         reader.querySelectorAll('video').forEach(video => {
@@ -361,25 +364,117 @@ require_once __DIR__ . '/includes/header.php';
     async function stop() {
         live = false;
         try {
-            if (scanner.isScanning) await scanner.stop();
+            if (scanner && scanner.isScanning) await scanner.stop();
         } finally {
             release();
         }
     }
 
-    // Only carry a member ID to our own site, never follow a scanned destination.
+    // Only carry a valid member ID to our own site (production domain or current same-origin preview/localhost).
     function openCard(raw) {
+        if (typeof raw !== 'string') throw Error('Invalid QR payload');
         let id = raw.trim();
         if (/^(https?:\/\/|\/?member\.php\?)/i.test(id)) {
             const url = new URL(id, location.href);
-            if (!['lurnixehealth.com','www.lurnixehealth.com'].includes(url.hostname)
-                || url.port || url.pathname !== '/member.php' || url.username || url.password
-                || url.searchParams.getAll('id').length !== 1) throw Error();
+            const allowedProd = ['lurnixehealth.com', 'www.lurnixehealth.com'].includes(url.hostname) && !url.port;
+            const sameOrigin = url.origin === location.origin;
+            const pathOk = url.pathname === '/member.php' || url.pathname.endsWith('/member.php');
+            if ((!allowedProd && !sameOrigin)
+                || !pathOk || url.username || url.password
+                || url.searchParams.getAll('id').length !== 1) throw Error('Unrecognized QR destination');
             id = url.searchParams.get('id');
         }
-        if (!/^[a-z0-9_-]{1,58}[0-9]{6}$/i.test(id)) throw Error();
+        if (!/^[a-z0-9_-]{1,58}[0-9]{6}$/i.test(id)) throw Error('Invalid member ID format');
         leaving = true;
         location.assign('member.php?id=' + encodeURIComponent(id));
+    }
+
+    function loadImageElement(src) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Could not load image'));
+            img.src = src;
+        });
+    }
+
+    async function loadFileAsImage(file) {
+        const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
+        if (isSvg) {
+            const svgText = await file.text();
+            // Ensure SVG has explicit dimensions so browser rasterizes it cleanly onto canvas
+            let normalized = svgText;
+            const vb = svgText.match(/viewBox\s*=\s*["']\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+            if (!/\bwidth\s*=/i.test(svgText)) {
+                const w = vb ? Math.max(512, Math.ceil(parseFloat(vb[1]) * 16)) : 512;
+                const h = vb ? Math.max(512, Math.ceil(parseFloat(vb[2]) * 16)) : 512;
+                normalized = svgText.replace(/<svg\b/i, `<svg width="${w}" height="${h}"`);
+            }
+            const blob = new Blob([normalized], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            try { return await loadImageElement(url); } finally { URL.revokeObjectURL(url); }
+        }
+        const url = URL.createObjectURL(file);
+        try { return await loadImageElement(url); } finally { URL.revokeObjectURL(url); }
+    }
+
+    function decodeCanvasWithJsQR(img, targetSize, padRatio, binarize) {
+        const natW = img.naturalWidth || img.width || 512;
+        const natH = img.naturalHeight || img.height || 512;
+        const scale = targetSize ? (targetSize / Math.max(natW, natH)) : 1;
+        const drawW = Math.max(120, Math.round(natW * scale));
+        const drawH = Math.max(120, Math.round(natH * scale));
+        const pad = Math.round(Math.max(drawW, drawH) * padRatio);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = drawW + pad * 2;
+        canvas.height = drawH + pad * 2;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, pad, pad, drawW, drawH);
+
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        if (binarize) {
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                const v = lum < 150 ? 0 : 255;
+                d[i] = d[i + 1] = d[i + 2] = v;
+                d[i + 3] = 255;
+            }
+        }
+        const res = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+        return res && res.data ? res.data : null;
+    }
+
+    async function decodeQrFile(file) {
+        // 1. Primary multi-pass decoder with white background + quiet zone (works on SVG, PNG, JPG, WebP, PDF exports)
+        if (hasJsQR) {
+            try {
+                const img = await loadFileAsImage(file);
+                const passes = [
+                    [null, 0.12, false],
+                    [800, 0.14, false],
+                    [1200, 0.14, false],
+                    [600, 0.16, true],
+                    [1400, 0.10, true],
+                    [null, 0.0, false],
+                ];
+                for (const [size, pad, bin] of passes) {
+                    const found = decodeCanvasWithJsQR(img, size, pad, bin);
+                    if (found) return found;
+                }
+            } catch (e) {
+                // Fall through to html5-qrcode fallback
+            }
+        }
+        // 2. Fallback to html5-qrcode for edge cases
+        if (scanner) {
+            return await scanner.scanFile(file, false);
+        }
+        throw new Error('Could not decode QR code');
     }
 
     async function readCard(decode) {
@@ -401,7 +496,7 @@ require_once __DIR__ . '/includes/header.php';
     }
 
     async function start(device) {
-        if (busy || leaving) return;
+        if (busy || leaving || !scanner) return;
         const token = ++generation;
         busy = true;
         paint();
@@ -441,7 +536,7 @@ require_once __DIR__ . '/includes/header.php';
     input.onchange = () => {
         const file = input.files[0];
         input.value = '';
-        if (file) readCard(() => scanner.scanFile(file, false));
+        if (file) readCard(() => decodeQrFile(file));
     };
 
     function suspend() {

@@ -104,6 +104,8 @@ $contact_faqs = lx_get_faqs($pdo, 'contact', true);
                     <div class="d-flex flex-wrap gap-2">
                         <?php if ($c_tel !== ''): ?>
                             <a href="tel:<?php echo htmlspecialchars($c_tel); ?>" class="lx2-btn lx2-btn-primary lx2-btn-sm"><i class="fa-solid fa-phone" aria-hidden="true"></i> Call</a>
+                        <?php else: ?>
+                            <a href="<?php echo BASE_URL; ?>contact.php?request=support#inquiry" class="lx2-btn lx2-btn-primary lx2-btn-sm" title="Request a phone callback"><i class="fa-solid fa-phone" aria-hidden="true"></i> Call / Callback</a>
                         <?php endif; ?>
                         <?php if ($c_whatsapp !== ''): ?>
                             <a href="https://wa.me/<?php echo htmlspecialchars($c_whatsapp); ?>?text=<?php echo $wa_text; ?>" target="_blank" rel="noopener noreferrer" class="lx2-btn lx2-btn-green lx2-btn-sm"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp</a>

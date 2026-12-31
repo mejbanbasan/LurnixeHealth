@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->rollBack();
         }
         error_log("Failed to renew member card: " . $e->getMessage());
-        echo json_encode(['success' => false, 'message' => 'Database operation failed: ' . $e->getMessage()]);
+        echo json_encode(['success' => false, 'message' => 'A database error occurred while renewing the card.']);
         exit;
     }
 } else {

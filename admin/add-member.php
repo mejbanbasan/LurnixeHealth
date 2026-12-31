@@ -136,11 +136,12 @@ $default_years = max(1, min(5, intval($settings['card_default_validity_years'] ?
                         <?php endfor; ?>
                     </select>
                 </div>
-                <div class="col-md-4 d-flex align-items-end pb-2">
+                <div class="col-md-4 d-flex flex-column justify-content-end pb-1">
                     <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" id="w_paid" name="payment_status" checked>
+                        <input class="form-check-input" type="checkbox" id="w_paid" name="payment_status" value="1">
                         <label class="form-check-label small fw-semibold" for="w_paid">Payment Received</label>
                     </div>
+                    <div class="form-text mt-1" id="w_paid_hint">Unchecked saves as <strong>Payment Pending</strong>.</div>
                 </div>
             </div>
 
@@ -196,17 +197,53 @@ document.addEventListener('DOMContentLoaded', function () {
         counter.textContent = 'Step ' + step + ' of ' + total;
         if (step === total) {
             const g = id => (document.getElementById(id)?.value || '').trim() || '—';
-            const famCnt = document.querySelectorAll('#familyRows .fam-row').length;
+            const paid = !!document.getElementById('w_paid')?.checked;
+            const yrs = parseInt(document.getElementById('w_validity')?.value || '1', 10) || 1;
+            const expDate = new Date();
+            expDate.setFullYear(expDate.getFullYear() + yrs);
+            const expStr = expDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            const dobVal = document.getElementById('w_dob')?.value || '';
+            const ageTxt = (document.getElementById('w_age_out')?.textContent || '').replace('Age updates automatically.', '').trim();
+            const photoImg = document.querySelector('#w_photo_preview img');
+            const initials = (g('w_name') === '—' ? '?' : g('w_name').split(/\s+/).slice(0,2).map(w => w[0]).join('').toUpperCase());
+            const photoHtml = photoImg
+                ? `<img src="${photoImg.src}" alt="Uploaded member photo" style="width:92px;height:106px;object-fit:cover;object-position:center 20%;border-radius:12px;border:2px solid #1C8EA6;">`
+                : `<div style="width:92px;height:106px;border-radius:12px;border:2px solid #1C8EA6;background:#EFF8FC;color:#073B4C;display:grid;place-items:center;font-size:1.8rem;font-weight:800;">${esc(initials)}</div>`;
+            const payBadge = paid
+                ? '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i>Payment Received</span>'
+                : '<span class="badge bg-warning-subtle text-dark border border-warning rounded-pill px-2 py-1"><i class="fa-solid fa-clock me-1"></i>Payment Pending</span>';
+
+            const famRows = Array.from(document.querySelectorAll('#familyRows .fam-row'));
+            const famListHtml = famRows.length
+                ? famRows.map(r => {
+                    const ins = r.querySelectorAll('input, select');
+                    return `<li class="mb-1"><strong>${esc(ins[0]?.value || '—')}</strong> — ${esc(ins[1]?.value || '—')} (${esc(ins[2]?.value || '—')}, ${esc(ins[3]?.value || '—')})</li>`;
+                }).join('')
+                : '<span class="text-muted">None added</span>';
+
             document.getElementById('wizSummary').innerHTML = `
-                <div class="row g-2">
-                    <div class="col-md-4"><strong>Name:</strong> ${esc(g('w_name'))}</div>
-                    <div class="col-md-4"><strong>Mobile:</strong> ${esc(g('w_mobile'))}</div>
-                    <div class="col-md-4"><strong>DOB / Gender:</strong> ${esc(g('w_dob'))} (${esc(g('w_gender'))})</div>
-                    <div class="col-md-4"><strong>Blood Group:</strong> ${esc(g('w_blood'))}</div>
-                    <div class="col-md-4"><strong>Emergency:</strong> ${esc(g('w_ename'))} (${esc(g('w_emob'))})</div>
-                    <div class="col-md-4"><strong>Validity:</strong> ${esc(g('w_validity'))} year(s)</div>
-                    <div class="col-md-8"><strong>Address:</strong> ${esc(g('w_addr1'))}, ${esc(g('w_city'))}, ${esc(g('w_state'))} ${esc(g('w_pincode'))}</div>
-                    <div class="col-md-4"><strong>Family Members:</strong> ${famCnt}</div>
+                <div class="d-flex flex-column flex-sm-row gap-3 align-items-start">
+                    <div class="flex-shrink-0 text-center">
+                        ${photoHtml}
+                        <div class="small text-muted mt-1">${photoImg ? 'Uploaded Photo' : 'No Photo'}</div>
+                    </div>
+                    <div class="row g-2 flex-grow-1">
+                        <div class="col-md-6"><strong>Full Name:</strong> ${esc(g('w_name'))}</div>
+                        <div class="col-md-6"><strong>Member ID:</strong> <span class="text-muted">Generated automatically on save</span></div>
+                        <div class="col-md-4"><strong>Gender:</strong> ${esc(g('w_gender'))}</div>
+                        <div class="col-md-4"><strong>Date of Birth:</strong> ${esc(dobVal || '—')}${ageTxt ? ' (' + esc(ageTxt) + ')' : ''}</div>
+                        <div class="col-md-4"><strong>Blood Group:</strong> <span class="text-danger fw-bold">${esc(g('w_blood'))}</span></div>
+                        <div class="col-md-4"><strong>Mobile:</strong> ${esc(g('w_mobile'))}</div>
+                        <div class="col-md-8"><strong>Email:</strong> ${esc(g('w_email'))}</div>
+                        <div class="col-12"><strong>Address:</strong> ${esc(g('w_addr1'))}, ${esc(g('w_city'))}, ${esc(g('w_state'))} ${esc(g('w_pincode'))}</div>
+                        <div class="col-md-6"><strong>Emergency Contact:</strong> ${esc(g('w_ename'))} (${esc(g('w_emob'))})</div>
+                        <div class="col-md-6"><strong>Allergies:</strong> ${esc(g('w_allergies'))}</div>
+                        <div class="col-12"><strong>Health Notes:</strong> ${esc(g('w_hinfo'))}</div>
+                        <div class="col-md-4"><strong>Validity:</strong> ${yrs} year(s) (thru ${esc(expStr)})</div>
+                        <div class="col-md-4"><strong>Status on Save:</strong> Active</div>
+                        <div class="col-md-4"><strong>Payment:</strong> ${payBadge}</div>
+                        <div class="col-12 pt-2 border-top"><strong>Family Members (${famRows.length}):</strong> ${famRows.length ? '<ul class="mb-0 mt-1 ps-3">' + famListHtml + '</ul>' : famListHtml}</div>
+                    </div>
                 </div>`;
         }
     }
@@ -227,6 +264,12 @@ document.addEventListener('DOMContentLoaded', function () {
         let age = now.getFullYear() - d.getFullYear();
         if (now.getMonth() < d.getMonth() || (now.getMonth() === d.getMonth() && now.getDate() < d.getDate())) age--;
         document.getElementById('w_age_out').textContent = age >= 0 ? 'Age: ' + age + ' years' : 'Check date of birth';
+    });
+
+    document.getElementById('w_paid').addEventListener('change', function () {
+        document.getElementById('w_paid_hint').innerHTML = this.checked
+            ? 'Checked saves as <strong class="text-success">Payment Received</strong>.'
+            : 'Unchecked saves as <strong>Payment Pending</strong>.';
     });
 
     document.getElementById('w_photo').addEventListener('change', function () {
