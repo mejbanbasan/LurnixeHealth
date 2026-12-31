@@ -1,73 +1,84 @@
 <?php
 /**
- * Lurnixe Health Card System - Admin Sidebar Layout
- * June 2026
+ * Lurnixe Health — Simplified Admin Sidebar (Phase 3)
+ * Clear, uncluttered structure for everyday staff use.
  */
 $current_page = basename($_SERVER['PHP_SELF']);
+$cur_tab = $_GET['tab'] ?? '';
 $admin_role = $_SESSION['admin_role'] ?? 'admin';
 
-// Dynamic Active Class helper
-function is_active($page, $current) {
-    return $page === $current ? 'active-sidebar' : '';
+function adm_active(array $pages, string $current): string {
+    return in_array($current, $pages, true) ? 'active-sidebar' : '';
 }
 ?>
-<div class="sidebar bg-dark text-white border-end" id="sidebar-wrapper">
-    <div class="sidebar-brand-box py-4 px-3 d-flex align-items-center">
-        <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="LurnixeHealth" style="width: 180px; max-width: 100%; height: auto; object-fit: contain; background: transparent;">
+<aside class="sidebar" id="sidebar-wrapper" aria-label="Admin navigation">
+    <div class="sidebar-brand-box">
+        <a href="<?php echo BASE_URL; ?>admin/dashboard.php" aria-label="Lurnixe Health Admin Home">
+            <img src="<?php echo BASE_URL; ?>assets/images/logo-light.png" alt="Lurnixe Health">
+        </a>
+        <button type="button" class="btn btn-sm btn-link text-white d-lg-none p-1" id="sidebarCloseBtn" aria-label="Close sidebar">
+            <i class="fa-solid fa-xmark fs-5" aria-hidden="true"></i>
+        </button>
     </div>
-    
-    <!-- Navigation List -->
-    <div class="list-group list-group-flush px-2">
-        <small class="text-uppercase text-muted fw-bold px-3 py-2 d-block" style="font-size: 0.7rem; letter-spacing: 1px;">Main Menu</small>
-        
-        <a href="<?php echo BASE_URL; ?>admin/dashboard.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo is_active('dashboard.php', $current_page); ?>">
-            <i class="fa-solid fa-chart-pie me-3"></i>Dashboard
+
+    <div class="list-group list-group-flush px-2 pb-4 flex-grow-1">
+        <div class="adm-nav-group">Main</div>
+        <a href="<?php echo BASE_URL; ?>admin/dashboard.php" class="list-group-item list-group-item-action <?php echo adm_active(['dashboard.php'], $current_page); ?>">
+            <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span>Dashboard</span>
         </a>
-        
-        <a href="<?php echo BASE_URL; ?>admin/members.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo ($current_page == 'members.php' && !isset($_GET['action'])) ? 'active-sidebar' : ''; ?>">
-            <i class="fa-solid fa-users me-3"></i>Members
+        <a href="<?php echo BASE_URL; ?>admin/members.php" class="list-group-item list-group-item-action <?php echo adm_active(['members.php', 'add-member.php', 'edit-member.php', 'view-member.php'], $current_page); ?>">
+            <i class="fa-solid fa-users" aria-hidden="true"></i><span>Members</span>
         </a>
-        
-        <a href="<?php echo BASE_URL; ?>admin/add-member.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo is_active('add-member.php', $current_page); ?>">
-            <i class="fa-solid fa-user-plus me-3"></i>Add Member
+        <a href="<?php echo BASE_URL; ?>admin/cards.php" class="list-group-item list-group-item-action <?php echo adm_active(['cards.php'], $current_page); ?>">
+            <i class="fa-solid fa-id-card" aria-hidden="true"></i><span>Health Cards</span>
         </a>
-        
-        <a href="<?php echo BASE_URL; ?>admin/members.php?action=generate" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo ($current_page == 'members.php' && isset($_GET['action']) && $_GET['action'] == 'generate') ? 'active-sidebar' : ''; ?>">
-            <i class="fa-solid fa-id-card me-3"></i>Generate Cards
-        </a>
-        
-        <a href="<?php echo BASE_URL; ?>admin/reports.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo is_active('reports.php', $current_page); ?>">
-            <i class="fa-solid fa-file-invoice-dollar me-3"></i>Reports
-        </a>
-        
-        <a href="<?php echo BASE_URL; ?>admin/contact-inquiries.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent d-flex align-items-center <?php echo is_active('contact-inquiries.php', $current_page); ?>">
-            <i class="fa-solid fa-envelope-open-text me-3"></i>Contact Inquiries
-            <?php if (isset($unread_inquiries) && $unread_inquiries > 0): ?>
-                <span class="badge bg-danger ms-auto rounded-pill small" style="font-size: 0.75rem;"><?php echo $unread_inquiries; ?></span>
+        <a href="<?php echo BASE_URL; ?>admin/contact-inquiries.php" class="list-group-item list-group-item-action <?php echo adm_active(['contact-inquiries.php'], $current_page); ?>">
+            <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i><span>Inquiries</span>
+            <?php if (!empty($unread_inquiries)): ?>
+                <span class="badge bg-danger ms-auto rounded-pill" style="font-size: 0.72rem;"><?php echo (int)$unread_inquiries; ?></span>
             <?php endif; ?>
         </a>
+        <a href="<?php echo BASE_URL; ?>admin/reports.php" class="list-group-item list-group-item-action <?php echo adm_active(['reports.php'], $current_page); ?>">
+            <i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Reports</span>
+        </a>
 
-        <!-- Administration Header (Super Admin only) -->
+        <div class="adm-nav-group">Website Management</div>
+        <a href="<?php echo BASE_URL; ?>admin/preferences.php?tab=homepage" class="list-group-item list-group-item-action <?php echo ($current_page === 'preferences.php' && in_array($cur_tab, ['', 'homepage', 'about', 'healthcard'], true)) ? 'active-sidebar' : ''; ?>">
+            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Page Content</span>
+        </a>
+        <a href="<?php echo BASE_URL; ?>admin/cms-services.php" class="list-group-item list-group-item-action <?php echo adm_active(['cms-services.php'], $current_page); ?>">
+            <i class="fa-solid fa-hand-holding-medical" aria-hidden="true"></i><span>Services</span>
+        </a>
+        <a href="<?php echo BASE_URL; ?>admin/cms-faqs.php" class="list-group-item list-group-item-action <?php echo adm_active(['cms-faqs.php'], $current_page); ?>">
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i><span>FAQs</span>
+        </a>
+        <a href="<?php echo BASE_URL; ?>admin/cms-media.php" class="list-group-item list-group-item-action <?php echo adm_active(['cms-media.php'], $current_page); ?>">
+            <i class="fa-solid fa-images" aria-hidden="true"></i><span>Media Library</span>
+        </a>
+
+        <div class="adm-nav-group">Settings</div>
+        <a href="<?php echo BASE_URL; ?>admin/preferences.php?tab=card" class="list-group-item list-group-item-action <?php echo ($current_page === 'preferences.php' && in_array($cur_tab, ['card', 'branding', 'contact', 'nav', 'footer', 'social', 'seo'], true)) ? 'active-sidebar' : ''; ?>">
+            <i class="fa-solid fa-sliders" aria-hidden="true"></i><span>Settings</span>
+        </a>
+
         <?php if ($admin_role === 'super_admin'): ?>
-            <small class="text-uppercase text-muted fw-bold px-3 py-3 d-block" style="font-size: 0.7rem; letter-spacing: 1px;">System Admin</small>
-            
-            <a href="<?php echo BASE_URL; ?>admin/admins.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo is_active('admins.php', $current_page); ?>">
-                <i class="fa-solid fa-user-gear me-3"></i>System Admin
+            <div class="adm-nav-group">Administration</div>
+            <a href="<?php echo BASE_URL; ?>admin/admins.php" class="list-group-item list-group-item-action <?php echo adm_active(['admins.php'], $current_page); ?>">
+                <i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>Administrators</span>
             </a>
-            
-            <a href="<?php echo BASE_URL; ?>admin/activity-logs.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo is_active('activity-logs.php', $current_page); ?>">
-                <i class="fa-solid fa-shield-halved me-3"></i>Activity Logs
+            <a href="<?php echo BASE_URL; ?>admin/activity-logs.php" class="list-group-item list-group-item-action <?php echo adm_active(['activity-logs.php'], $current_page); ?>">
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Activity Logs</span>
             </a>
         <?php endif; ?>
-        
-        <small class="text-uppercase text-muted fw-bold px-3 py-3 d-block" style="font-size: 0.7rem; letter-spacing: 1px;">Preferences</small>
-        
-        <a href="<?php echo BASE_URL; ?>admin/preferences.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-white bg-transparent <?php echo is_active('preferences.php', $current_page); ?>">
-            <i class="fa-solid fa-sliders me-3"></i>Preferences
-        </a>
-        
-        <a href="<?php echo BASE_URL; ?>admin/logout.php" class="list-group-item list-group-item-action py-2.5 px-3 border-0 rounded-2 text-danger bg-transparent mt-4">
-            <i class="fa-solid fa-power-off me-3"></i>Logout
-        </a>
+
+        <div class="mt-auto pt-3 border-top border-light border-opacity-10">
+            <a href="<?php echo BASE_URL; ?>index.php" target="_blank" rel="noopener" class="list-group-item list-group-item-action">
+                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span>View Public Site</span>
+            </a>
+            <a href="<?php echo BASE_URL; ?>admin/logout.php" class="list-group-item list-group-item-action is-danger">
+                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i><span>Sign Out</span>
+            </a>
+        </div>
     </div>
-</div>
+</aside>
+<div class="adm-backdrop" id="sidebarBackdrop"></div>

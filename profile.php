@@ -1,179 +1,134 @@
 <?php
 /**
- * Lurnixe Health Card System - User Profile Page
- * June 2026
+ * Lurnixe Health — Privacy-Protected Member Profile Page (Phase 6)
+ * Only authorized signed-in sessions (admin or matching member) may view private data.
+ * Public visits without authorization redirect safely to empty state or public verification view.
  */
 $page_title = "My Profile";
-require_once __DIR__ . '/includes/header.php';
+$use_v2_assets = true;
+require_once __DIR__ . '/config/config.php';
+if (session_status() === PHP_SESSION_NONE) session_start();
 
-// Get member ID from the query or current session
-$member_id = null;
-if (isset($_GET['id'])) {
-    $member_id = sanitize_input($_GET['id']);
-} elseif (isset($_SESSION['member_id'])) {
-    $member_id = $_SESSION['member_id'];
+$req_id = trim((string)($_GET['id'] ?? ''));
+$is_admin = !empty($_SESSION['admin_id']);
+$sess_member = trim((string)($_SESSION['member_id'] ?? ''));
+
+// If a public unauthenticated user opens profile.php?id=..., send them cleanly (HTTP 302) to privacy-safe public verification!
+if ($req_id !== '' && !$is_admin && !hash_equals($sess_member, $req_id)) {
+    header('Location: ' . BASE_URL . 'member.php?id=' . rawurlencode($req_id));
+    exit;
 }
 
+require_once __DIR__ . '/includes/header.php';
+
+$active_id = $req_id !== '' ? $req_id : $sess_member;
 $member = null;
-$error = "";
-if (!empty($member_id)) {
-    // Fetch member from database
+$family_members = [];
+
+if ($active_id !== '' && ($is_admin || hash_equals($sess_member, $active_id))) {
     try {
         $stmt = $pdo->prepare("SELECT * FROM members WHERE member_id = ?");
-        $stmt->execute([$member_id]);
-        $member = $stmt->fetch();
-        
-        if (!$member) {
-            $error = "Member profile not found.";
+        $stmt->execute([$active_id]);
+        $member = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($member) {
+            $famStmt = $pdo->prepare("SELECT name, relation, blood_group, dob FROM family_members WHERE member_id = ? ORDER BY id ASC");
+            $famStmt->execute([$active_id]);
+            $family_members = $famStmt->fetchAll(PDO::FETCH_ASSOC);
         }
-    } catch (PDOException $e) {
-        error_log("Failed to fetch member profile: " . $e->getMessage());
-        $error = "An error occurred while loading your profile.";
+    } catch (Throwable $e) {
+        error_log("Failed to fetch authorized profile: " . $e->getMessage());
     }
 }
 
 if (!$member):
 ?>
-<main class="container py-5">
-    <div class="card mx-auto p-4 border-0 rounded-4 shadow-sm text-center" style="max-width:440px">
-        <i class="fa-solid fa-address-card text-success fs-1 mb-3"></i>
-        <h1 class="h3">Your health card</h1>
-        <p class="text-muted"><?php echo htmlspecialchars($error ?: 'Scan your card or choose a QR image to open your details.'); ?></p>
-        <a class="btn btn-success py-3 rounded-3" href="scanner.php">Scan health card</a>
-        <a class="btn btn-link mt-2" href="health-card.php">How to get a card</a>
-        <a href="contact.php#inquiry">Contact support</a>
+<main class="lx2-section">
+    <div class="lx2-wrap">
+        <div class="mx-auto text-center p-4 p-md-5 rounded-4 border bg-white" style="max-width: 480px; border-color: var(--lx2-border) !important; box-shadow: 0 12px 32px rgba(7,59,76,0.06);">
+            <div class="mx-auto mb-3 d-grid" style="width: 64px; height: 64px; place-items: center; border-radius: 18px; background: var(--lx2-mint); color: var(--lx2-green-dark); font-size: 1.75rem;">
+                <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+            </div>
+            <h1 class="lx2-h2 mb-2" style="font-size: 1.65rem;">Your Health Card</h1>
+            <p class="text-muted mb-4">Scan your health card to verify your membership status or sign in if you are authorized staff.</p>
+            <div class="d-grid gap-2">
+                <a class="lx2-btn lx2-btn-green w-100" href="<?php echo BASE_URL; ?>scanner.php">
+                    <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                    <span>Scan Health Card</span>
+                </a>
+                <a class="lx2-btn lx2-btn-outline w-100" href="<?php echo BASE_URL; ?>health-card.php">
+                    <span>Get a Health Card</span>
+                </a>
+            </div>
+            <div class="mt-3">
+                <a href="<?php echo BASE_URL; ?>contact.php?request=support#inquiry" class="small fw-semibold text-decoration-none" style="color: var(--lx2-blue);">Contact Support</a>
+            </div>
+        </div>
     </div>
 </main>
 <?php
-require __DIR__ . '/includes/footer.php';
-return;
+    require_once __DIR__ . '/includes/footer.php';
+    return;
 endif;
+
+$vs = lx_public_verification_state($member);
+$has_photo = !empty($member['photo']) && file_exists(__DIR__ . '/' . $member['photo']);
 ?>
-<style>
-/* Profile Page Specific Styles */
-.profile-page-container {
-    background-color: #F8F9FA;
-    min-height: 100vh;
-    padding-bottom: 100px;
-}
 
-@media (max-width: 991.98px) {
-    .profile-page-container {
-        min-height: calc(100svh - var(--mobile-header-height) - var(--mobile-content-inset));
-        padding-bottom: 16px;
-    }
-}
-</style>
-
-<div class="profile-page-container">
-    <!-- Profile Header -->
-    <div class="profile-header py-5">
-        <div class="container">
-            <div class="text-center" data-aos="fade-up">
-                <!-- Avatar -->
-                <div class="profile-avatar">
-                    <?php if ($member && $member['photo'] && file_exists(__DIR__ . '/' . $member['photo'])): ?>
-                        <img src="<?php echo BASE_URL . htmlspecialchars($member['photo']); ?>" alt="Profile">
+<main class="lx2-section" style="background: var(--lx2-bg); min-height: 70vh;">
+    <div class="lx2-wrap" style="max-width: 680px;">
+        <div class="rounded-4 overflow-hidden bg-white border mb-4" style="border-color: var(--lx2-border) !important; box-shadow: 0 12px 32px rgba(7,59,76,0.06);">
+            <div class="p-4 text-center" style="background: linear-gradient(135deg, #073B4C 0%, #126C87 100%); color: #FFFFFF;">
+                <div class="mx-auto mb-3 rounded-4 overflow-hidden d-grid" style="width: 96px; height: 108px; place-items: center; background: #EFF8FC; border: 3px solid #FFFFFF; color: #073B4C; font-size: 2rem; font-weight: 800;">
+                    <?php if ($has_photo): ?>
+                        <img src="<?php echo BASE_URL . htmlspecialchars($member['photo'], ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($member['name'], ENT_QUOTES, 'UTF-8'); ?>" style="width:100%;height:100%;object-fit:cover;object-position:center 20%;">
                     <?php else: ?>
-                        <i class="fa-solid fa-user"></i>
+                        <i class="fa-solid fa-user" aria-hidden="true"></i>
                     <?php endif; ?>
                 </div>
-                
-                <!-- Name -->
-                <h1 class="profile-name">
-                    <?php echo $member ? htmlspecialchars($member['name']) : 'User Profile'; ?>
-                </h1>
-                
-                <div class="profile-badge">Card status: <?php echo htmlspecialchars(ucfirst($member['status'] ?? 'Unknown')); ?></div>
+                <h1 class="h3 fw-bold mb-2" style="color: #FFFFFF !important;"><?php echo htmlspecialchars($member['name'], ENT_QUOTES, 'UTF-8'); ?></h1>
+                <span class="d-inline-block px-3 py-1 rounded-pill small fw-bold" style="background: <?php echo $vs['bg']; ?>; color: <?php echo $vs['fg']; ?>; border: 1px solid <?php echo $vs['bd']; ?>;">
+                    <?php echo htmlspecialchars($vs['label'], ENT_QUOTES, 'UTF-8'); ?>
+                </span>
+            </div>
+
+            <div class="p-4">
+                <div class="row g-3 mb-4">
+                    <div class="col-4 text-center p-2 rounded-3" style="background: var(--lx2-sky);">
+                        <div class="small text-uppercase fw-bold text-muted" style="font-size: 0.68rem;">Member ID</div>
+                        <div class="fw-bold font-monospace small mt-1" style="color: var(--lx2-navy);"><?php echo htmlspecialchars($member['member_id'], ENT_QUOTES, 'UTF-8'); ?></div>
+                    </div>
+                    <div class="col-4 text-center p-2 rounded-3" style="background: var(--lx2-mint);">
+                        <div class="small text-uppercase fw-bold text-muted" style="font-size: 0.68rem;">Blood Group</div>
+                        <div class="fw-bold mt-1" style="color: var(--lx2-green-dark);"><?php echo htmlspecialchars($member['blood_group'] ?: 'N/A', ENT_QUOTES, 'UTF-8'); ?></div>
+                    </div>
+                    <div class="col-4 text-center p-2 rounded-3" style="background: var(--lx2-bg);">
+                        <div class="small text-uppercase fw-bold text-muted" style="font-size: 0.68rem;">Valid Thru</div>
+                        <div class="fw-bold small mt-1" style="color: var(--lx2-navy);"><?php echo htmlspecialchars(format_date($member['validity_date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></div>
+                    </div>
+                </div>
+
+                <?php if (!empty($family_members)): ?>
+                    <h2 class="h6 fw-bold mt-3 mb-2" style="color: var(--lx2-navy);">Linked Family Members</h2>
+                    <div class="d-grid gap-2 mb-3">
+                        <?php foreach ($family_members as $fm): ?>
+                            <div class="p-2 px-3 rounded-3 d-flex justify-content-between align-items-center small" style="background: var(--lx2-bg); border: 1px solid var(--lx2-border);">
+                                <div><strong><?php echo htmlspecialchars($fm['name'], ENT_QUOTES, 'UTF-8'); ?></strong> <span class="text-muted">&bull; <?php echo htmlspecialchars($fm['relation'], ENT_QUOTES, 'UTF-8'); ?></span></div>
+                                <span class="badge bg-white text-dark border"><?php echo htmlspecialchars($fm['blood_group'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <div class="d-grid gap-2 mt-3">
+                    <a class="lx2-btn lx2-btn-green w-100" href="<?php echo BASE_URL; ?>scanner.php">
+                        <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                        <span>Scan Another Card</span>
+                    </a>
+                    <a class="lx2-btn lx2-btn-outline w-100" href="<?php echo BASE_URL; ?>contact.php?request=correction#inquiry">Request Update or Support</a>
+                </div>
             </div>
         </div>
     </div>
+</main>
 
-    <div class="container py-4">
-        <!-- Health Information Section -->
-        <div class="profile-section" data-aos="fade-up">
-            <div class="profile-section-title">
-                <i class="fa-solid fa-heart-pulse me-2"></i>
-                Health Information
-            </div>
-            <div class="profile-section-content">
-                <div class="profile-card-grid">
-                    <div class="profile-info-card">
-                        <div class="profile-info-label">Card ID</div>
-                        <div class="profile-info-value"><?php echo $member ? htmlspecialchars($member['member_id']) : 'N/A'; ?></div>
-                    </div>
-                    <div class="profile-info-card health">
-                        <div class="profile-info-label">Blood Group</div>
-                        <div class="profile-info-value"><?php echo $member ? htmlspecialchars($member['blood_group']) : 'N/A'; ?></div>
-                    </div>
-                </div>
-                <div style="padding: 16px;">
-                    <div class="profile-item">
-                        <span class="profile-item-label">Valid Upto</span>
-                        <span class="profile-item-value">
-                            <?php echo $member ? date('d M Y', strtotime($member['validity_date'])) : 'N/A'; ?>
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Personal Information Section -->
-        <div class="profile-section" data-aos="fade-up" data-aos-delay="200">
-            <div class="profile-section-title">
-                <i class="fa-solid fa-user-circle me-2"></i>
-                Personal Information
-            </div>
-            <div class="profile-section-content">
-                <div class="profile-item">
-                    <span class="profile-item-label">Email Address</span>
-                    <span class="profile-item-value">
-                        <?php echo $member && $member['email'] ? htmlspecialchars($member['email']) : '<span class="empty">Not provided</span>'; ?>
-                    </span>
-                </div>
-                <div class="profile-item">
-                    <span class="profile-item-label">Mobile Number</span>
-                    <span class="profile-item-value">
-                        <?php echo $member ? htmlspecialchars($member['mobile']) : 'N/A'; ?>
-                    </span>
-                </div>
-                <div class="profile-item">
-                    <span class="profile-item-label">Date of Birth</span>
-                    <span class="profile-item-value">
-                        <?php echo $member ? date('d M Y', strtotime($member['dob'])) : 'N/A'; ?>
-                    </span>
-                </div>
-                <div class="profile-item">
-                    <span class="profile-item-label">Age</span>
-                    <span class="profile-item-value">
-                        <?php echo $member ? $member['age'] . ' years' : 'N/A'; ?>
-                    </span>
-                </div>
-                <div class="profile-item">
-                    <span class="profile-item-label">Gender</span>
-                    <span class="profile-item-value">
-                        <?php echo $member ? htmlspecialchars($member['gender']) : 'N/A'; ?>
-                    </span>
-                </div>
-                <div class="profile-item">
-                    <span class="profile-item-label">Allergies</span>
-                    <span class="profile-item-value">
-                        <?php echo $member && $member['allergies'] ? htmlspecialchars($member['allergies']) : '<span class="empty">None</span>'; ?>
-                    </span>
-                </div>
-                <div class="profile-item">
-                    <span class="profile-item-label">Health Info</span>
-                    <span class="profile-item-value">
-                        <?php echo $member && $member['health_info'] ? htmlspecialchars($member['health_info']) : '<span class="empty">None</span>'; ?>
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        <div class="d-grid gap-2 pb-3">
-            <a class="btn btn-success py-3" href="scanner.php">Scan another card</a>
-            <a class="btn btn-outline-primary py-3" href="contact.php#inquiry">Request a correction or get help</a>
-        </div>
-    </div>
-</div>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

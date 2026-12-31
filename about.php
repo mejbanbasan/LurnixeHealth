@@ -1,156 +1,149 @@
 <?php
 /**
- * Lurnixe Health Card System - About Us
- * June 2026
+ * Lurnixe Health — About Us (Phase 2 Editorial Brand Story)
  */
 $page_title = "About Us";
+$page_description = "Learn how Lurnixe Health helps families organize health card details, QR-based verification, and support inquiries simply and responsibly.";
+$use_v2_assets = true;
+$page_og_image_rel = 'assets/images/redesign/about-team.jpg';
 require_once __DIR__ . '/includes/header.php';
+
+$about_heading = lx_setting($settings, 'about_heading', 'Making Family Health Details Easier to Carry and Access.');
+$about_intro = lx_setting($settings, 'about_intro', 'Lurnixe Health pairs a wallet-sized family health card with a clear QR-linked digital profile—built to feel calm, trustworthy, and practical for everyday family use.');
+$about_story = lx_setting($settings, 'about_story', 'Important family identification details—member IDs, blood groups, card validity, and emergency contacts—too often end up scattered across paper slips and old messages. Lurnixe Health brings them together into one physical card and online verification flow managed by a real support team.');
+$about_mission = lx_setting($settings, 'about_mission', 'To give families a clear, trustworthy, mobile-friendly way to carry health card identification, check status with a simple scan, and submit inquiries without unnecessary paperwork.');
+$about_vision = lx_setting($settings, 'about_vision', 'To make everyday healthcare organization more accessible and comfortable for families across every generation—balancing simplicity with respectful privacy.');
+$about_img = lx_safe_url(lx_setting($settings, 'about_image', 'assets/images/redesign/about-team.jpg'));
 ?>
 
-<section class="py-5 bg-light border-bottom">
-    <div class="container text-center py-4" data-aos="fade-up">
-        <h1 class="display-5 text-dark fw-bold mb-3">About Lurnixe Health</h1>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb justify-content-center mb-0">
-                <li class="breadcrumb-item"><a href="<?php echo BASE_URL; ?>index.php" class="text-decoration-none text-success">Home</a></li>
-                <li class="breadcrumb-item active" aria-current="page">About Us</li>
-            </ol>
-        </nav>
-    </div>
-</section>
-
-<section class="py-5">
-    <div class="container py-3">
-        <div class="row">
-            <div class="col-lg-10 mx-auto text-center" data-aos="fade-up">
-                <h2 class="text-dark mb-4">Caring for Your Health — Smart. Simple. Secure.</h2>
-                <p class="lead text-muted mb-4 mx-auto" style="max-width: 850px;">
-                    Lurnixe Health is a modern healthcare platform dedicated to making healthcare services smarter, simpler, and more accessible for everyone.
-                </p>
-                <p class="text-muted mx-auto mb-4" style="max-width: 900px;">
-                    Our mission is to connect patients, doctors, clinics, hospitals, and healthcare providers through a secure and innovative digital ecosystem. Through our Digital Health Card system, online appointment services, health record management, and healthcare technology solutions, we aim to provide a seamless experience for both patients and medical professionals.
-                </p>
-                <p class="text-muted mx-auto mb-0" style="max-width: 900px;">
-                    Our platform is designed to help individuals securely store and access their health information anytime, anywhere. By combining technology with healthcare, Lurnixe Health strives to improve efficiency, reduce paperwork, and ensure that quality healthcare is just a scan away.
-                </p>
+<main id="mainContent">
+    <section class="lx2-subhero">
+        <div class="lx2-wrap">
+            <div class="lx2-split">
+                <div>
+                    <nav aria-label="Breadcrumb">
+                        <ol class="lx2-crumb">
+                            <li><a href="<?php echo BASE_URL; ?>index.php">Home</a></li>
+                            <li aria-hidden="true">/</li>
+                            <li aria-current="page">About Us</li>
+                        </ol>
+                    </nav>
+                    <span class="lx2-kicker">About Lurnixe Health</span>
+                    <h1 class="lx2-h1" style="font-size: clamp(2rem, 3.6vw, 3rem);"><?php echo htmlspecialchars($about_heading); ?></h1>
+                    <p class="lx2-lead"><?php echo htmlspecialchars($about_intro); ?></p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="<?php echo BASE_URL; ?>health-card.php" class="lx2-btn lx2-btn-primary">View Health Card</a>
+                        <a href="<?php echo BASE_URL; ?>contact.php" class="lx2-btn lx2-btn-outline">Contact Support</a>
+                    </div>
+                </div>
+                <div class="lx2-photo">
+                    <img src="<?php echo htmlspecialchars($about_img); ?>" width="1152" height="864" alt="Indian doctors and a care coordinator welcoming a smiling family inside a bright modern clinic" loading="eager" fetchpriority="high" decoding="async">
+                </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<!-- Our Story Section -->
-<section class="py-5 bg-light border-top">
-    <div class="container py-3">
-        <div class="row align-items-center g-5 flex-row-reverse">
-            <div class="col-lg-6" data-aos="fade-left">
-                <h3 class="text-dark fw-bold mb-3 font-heading">Our Story & Inception</h3>
-                <p class="text-muted">
-                    LurnixeHealth was founded with a singular, clear vision: to solve the fragmented nature of medical documentation. Every year, millions of families struggle to track vaccination records, chronic prescriptions, allergy history, and emergency contact details across multiple clinics and paper files.
-                </p>
-                <p class="text-muted">
-                    In 2024, our engineers and medical advisors partnered to create a unified solution—a physical, credit-card-sized family health card linked to a secure, real-time clinical database. By combining standard CR80 durability with dynamic QR code authentication, we created a tool that bridges the gap between active emergencies and instant verification.
-                </p>
-                <p class="text-muted mb-0">
-                    Today, LurnixeHealth serves thousands of verified members, connecting them with partner laboratories, local clinic portals, and qualified medical practitioners in one secure ecosystem.
-                </p>
-            </div>
-            <div class="col-lg-6" data-aos="fade-right">
-                <h3 class="text-dark fw-bold mb-4 font-heading">Why Families Choose LurnixeHealth</h3>
-                <div class="d-flex align-items-start gap-3 mb-3">
-                    <span class="text-success fs-4"><i class="fa-solid fa-square-check"></i></span>
-                    <div>
-                        <h5 class="text-dark mb-1">Instant Verification & Safety</h5>
-                        <p class="text-muted small">Emergency responders can scan your card to instantly retrieve allergies, blood group registry, and emergency contact details without exposing clinical histories.</p>
-                    </div>
+    <section class="lx2-section">
+        <div class="lx2-wrap">
+            <div class="lx2-intro-grid lx2-reveal">
+                <div>
+                    <span class="lx2-kicker">Our Story</span>
+                    <h2 class="lx2-h2">Built for practical everyday clarity</h2>
+                    <p class="lx2-lead mb-0"><?php echo nl2br(htmlspecialchars($about_story)); ?></p>
                 </div>
-                <div class="d-flex align-items-start gap-3 mb-3">
-                    <span class="text-success fs-4"><i class="fa-solid fa-square-check"></i></span>
-                    <div>
-                        <h5 class="text-dark mb-1">Zero-Paper Record Management</h5>
-                        <p class="text-muted small">Upload prescriptions, clinical files, and lab reports directly to your profile for secure, unified digital storage.</p>
+                <div class="lx2-intro-points">
+                    <div class="lx2-intro-point">
+                        <h3>Assisted enrollment</h3>
+                        <p>Real staff review and issue member IDs and linked family records accurately.</p>
                     </div>
-                </div>
-                <div class="d-flex align-items-start gap-3">
-                    <span class="text-success fs-4"><i class="fa-solid fa-square-check"></i></span>
-                    <div>
-                        <h5 class="text-dark mb-1">Clinic Partner Portal</h5>
-                        <p class="text-muted small">Automatically sync consult logs, blood pressure stats, and vaccination schedules with our expanding network of partner doctors.</p>
+                    <div class="lx2-intro-point">
+                        <h3>Privacy-aware QR view</h3>
+                        <p>Public scanning shows limited identification and status, keeping sensitive notes restricted.</p>
+                    </div>
+                    <div class="lx2-intro-point">
+                        <h3>Clear expectations</h3>
+                        <p>Online inquiries are handled as requests confirmed directly by our team—no guesswork.</p>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<!-- Timeline / Milestones Section -->
-<section class="py-5 bg-white border-top">
-    <div class="container py-3">
-        <div class="text-center mb-5" data-aos="fade-up">
-            <h2 class="text-dark fw-bold font-heading">Our Growth Timeline & Milestones</h2>
-            <div class="mx-auto bg-success mt-2 mb-3" style="width: 60px; height: 3px;"></div>
-            <p class="text-muted">Tracking our progress in digitizing and securing family healthcare registries.</p>
-        </div>
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                <div class="position-relative border-start border-success border-2 ps-4" style="margin-left: 20px;">
-                    <!-- Milestone 1 -->
-                    <div class="position-relative mb-5" data-aos="fade-up">
-                        <div class="position-absolute translate-middle-x bg-success border border-white border-3 rounded-circle" style="width: 16px; height: 16px; left: -29px; top: 8px;"></div>
-                        <h5 class="text-success fw-bold font-heading mb-1">2024 — Foundation & Architecture Design</h5>
-                        <p class="text-muted small">LurnixeHealth was established. Built our encrypted medical database schema and registered initial clinical advisory boards.</p>
-                    </div>
-                    <!-- Milestone 2 -->
-                    <div class="position-relative mb-5" data-aos="fade-up" data-aos-delay="100">
-                        <div class="position-absolute translate-middle-x bg-success border border-white border-3 rounded-circle" style="width: 16px; height: 16px; left: -29px; top: 8px;"></div>
-                        <h5 class="text-success fw-bold font-heading mb-1">2025 — Smart Card Launch & Verification System</h5>
-                        <p class="text-muted small">Released the CR80 physical health card with secure dynamic QR scanning. Launched mobile scanning portals compatible with iOS Safari and Android Chrome browsers.</p>
-                    </div>
-                    <!-- Milestone 3 -->
-                    <div class="position-relative" data-aos="fade-up" data-aos-delay="200">
-                        <div class="position-absolute translate-middle-x bg-success border border-white border-3 rounded-circle" style="width: 16px; height: 16px; left: -29px; top: 8px;"></div>
-                        <h5 class="text-success fw-bold font-heading mb-1">2026 — Partner Clinic Network & Secure Records</h5>
-                        <p class="text-muted small">Expanded integration to partner clinics. Enabled digital prescriptions storage and launched profile verification security logs for Super Admin compliance.</p>
-                    </div>
+    <section class="lx2-section lx2-section-soft">
+        <div class="lx2-wrap">
+            <div class="lx2-mv lx2-reveal">
+                <div class="lx2-mv-box is-mint">
+                    <span class="lx2-kicker">Our Mission</span>
+                    <h2 class="lx2-h3 mb-3">Simple, dependable access to health card details</h2>
+                    <p class="mb-0" style="color: var(--lx2-ink); line-height: 1.72;"><?php echo htmlspecialchars($about_mission); ?></p>
+                </div>
+                <div class="lx2-mv-box is-navy lx2-dark">
+                    <span class="lx2-kicker">Our Vision</span>
+                    <h2 class="lx2-h3 mb-3">Accessible healthcare organization for families</h2>
+                    <p class="mb-0" style="line-height: 1.72;"><?php echo htmlspecialchars($about_vision); ?></p>
                 </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<section class="py-5 bg-white border-top">
-    <div class="container">
-        <div class="row g-4 text-center">
-            <div class="col-md-4" data-aos="fade-up" data-aos-delay="100">
-                <div class="p-4 border rounded-3 h-100">
-                    <div class="bg-light-green text-success rounded-circle d-flex align-items-center justify-content-center mx-auto mb-4" style="width: 70px; height: 70px; font-size: 2rem;">
-                        <i class="fa-solid fa-eye"></i>
-                    </div>
-                    <h4 class="text-dark mb-3">Our Vision</h4>
-                    <p class="text-muted small mb-0">To establish a global network of digitized health files, bridging the gap between clinical settings and active emergencies.</p>
-                </div>
+    <section class="lx2-section">
+        <div class="lx2-wrap">
+            <div style="max-width: 600px;" class="mb-5 lx2-reveal">
+                <span class="lx2-kicker">Core Values</span>
+                <h2 class="lx2-h2 mb-0">What guides every page and interaction</h2>
             </div>
-            <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
-                <div class="p-4 border rounded-3 h-100">
-                    <div class="bg-light-blue text-primary rounded-circle d-flex align-items-center justify-content-center mx-auto mb-4" style="width: 70px; height: 70px; font-size: 2rem;">
-                        <i class="fa-solid fa-bullseye"></i>
-                    </div>
-                    <h4 class="text-dark mb-3">Our Mission</h4>
-                    <p class="text-muted small mb-0">To eliminate paper medical history, provide instant access to life-saving profiles, and help clinics connect with patients.</p>
-                </div>
+            <div class="lx2-values lx2-reveal">
+                <article class="lx2-value">
+                    <div class="lx2-step-idx">01</div>
+                    <h3>Trust</h3>
+                    <p>Be clear and honest about what the platform supports without inflated claims.</p>
+                </article>
+                <article class="lx2-value">
+                    <div class="lx2-step-idx">02</div>
+                    <h3>Accessibility</h3>
+                    <p>Maintain readable typography and easy touch controls on every device.</p>
+                </article>
+                <article class="lx2-value">
+                    <div class="lx2-step-idx">03</div>
+                    <h3>Responsibility</h3>
+                    <p>Limit public QR visibility and protect sensitive member information.</p>
+                </article>
+                <article class="lx2-value">
+                    <div class="lx2-step-idx">04</div>
+                    <h3>Simplicity</h3>
+                    <p>Keep core flows fast: find your card, scan a code, or send a request.</p>
+                </article>
+                <article class="lx2-value">
+                    <div class="lx2-step-idx">05</div>
+                    <h3>Family-First</h3>
+                    <p>Help households keep dependent details organized beside the primary card.</p>
+                </article>
             </div>
-            <div class="col-md-4" data-aos="fade-up" data-aos-delay="300">
-                <div class="p-4 border rounded-3 h-100">
-                    <div class="bg-light-danger text-danger rounded-circle d-flex align-items-center justify-content-center mx-auto mb-4" style="width: 70px; height: 70px; font-size: 2rem;">
-                        <i class="fa-solid fa-award"></i>
-                    </div>
-                    <h4 class="text-dark mb-3">Core Values</h4>
-                    <p class="text-muted small mb-0">Data Security first, Patient Privacy by Default, Scalable Engineering, and User-Friendly Design for all age groups.</p>
+
+            <div class="lx2-notice mt-5 lx2-reveal" role="note">
+                <i class="fa-solid fa-circle-info mt-1 flex-shrink-0" style="color: var(--lx2-blue);" aria-hidden="true"></i>
+                <div>
+                    <strong>Platform notice:</strong> Lurnixe Health organizes health card identification and support requests. It is not a medical diagnosis service, emergency dispatch service, or substitute for professional medical advice. Read our <a href="<?php echo BASE_URL; ?>terms.php" style="color: var(--lx2-blue); font-weight: 700;">Terms &amp; Conditions</a>.
                 </div>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+    <section class="lx2-cta">
+        <div class="lx2-wrap">
+            <div class="lx2-cta-grid lx2-reveal">
+                <div class="lx2-cta-copy">
+                    <span class="lx2-kicker">Enroll or Ask</span>
+                    <h2 class="lx2-h2 mb-3">Ready to learn more about our family health card?</h2>
+                    <p class="mb-0">Send an enrollment request or contact our team directly with your questions.</p>
+                </div>
+                <div class="lx2-cta-actions">
+                    <a href="<?php echo BASE_URL; ?>contact.php?request=card#inquiry" class="lx2-btn lx2-btn-white">Request Enrollment</a>
+                    <a href="<?php echo BASE_URL; ?>contact.php" class="lx2-btn lx2-btn-outline-light">Contact Us</a>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

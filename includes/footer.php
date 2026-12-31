@@ -18,12 +18,12 @@ if (!isset($settings)) {
     }
 }
 
-$site_name = $settings['site_name'] ?? 'LurnixeHealth';
+$site_name = !empty($settings['site_name']) ? $settings['site_name'] : 'LurnixeHealth';
 $logo_path = $settings['logo_path'] ?? '';
 $footer_tagline = $settings['footer_tagline'] ?? 'Providing quality healthcare solutions for families.';
 $footer_copyright = $settings['footer_copyright'] ?? ('&copy; ' . date('Y') . ' Lurnixe Health. All Rights Reserved.');
 $footer_description = $settings['footer_description'] ?? 'Lurnixe Health is dedicated to making healthcare smarter, simpler, and more accessible. Our Digital Family Health Card integrates patient records with local medical providers for seamless access.';
-$contact_phone = $settings['contact_phone'] ?? '+1 (800) 123-4567';
+$contact_phone = $settings['contact_phone'] ?? '';
 $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
 $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 400, Medical District, NY 10016';
 ?>
@@ -35,7 +35,9 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
                 <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="100">
                     <div class="footer-brand d-flex align-items-center mb-3">
                         <?php if (!empty($logo_path) && file_exists(__DIR__ . '/../' . $logo_path)): ?>
-                            <img src="<?php echo BASE_URL . $logo_path; ?>" alt="<?php echo htmlspecialchars($site_name); ?>" style="width: 220px; max-width: 100%; height: auto; object-fit: contain;" class="me-2">
+                            <img src="<?php echo BASE_URL . htmlspecialchars($logo_path); ?>" alt="<?php echo htmlspecialchars($site_name); ?>" style="width: 220px; max-width: 100%; height: auto; object-fit: contain;" class="me-2">
+                        <?php elseif (file_exists(__DIR__ . '/../assets/images/logo.png')): ?>
+                            <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="<?php echo htmlspecialchars($site_name); ?>" style="width: 220px; max-width: 100%; height: auto; object-fit: contain; background: #ffffff; padding: 6px 10px; border-radius: 10px;" class="me-2">
                         <?php else: ?>
                             <div class="brand-logo-container bg-success me-2">
                                 <span class="brand-icon text-white"><i class="fa-solid fa-heart-pulse"></i></span>
@@ -177,12 +179,20 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     
-    <!-- AOS (Animate on Scroll) JS -->
-    <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+    <?php if (empty($use_redesign_assets) && empty($use_v2_assets)): ?>
+        <!-- AOS (Animate on Scroll) JS -->
+        <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+    <?php endif; ?>
     
     <!-- Custom Main JS -->
-    <script src="<?php echo BASE_URL; ?>assets/js/main.js?v=1.0"></script>
+    <script src="<?php echo BASE_URL; ?>assets/js/main.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/main.js'); ?>"></script>
+    <?php if (!empty($use_v2_assets) && file_exists(__DIR__ . '/../assets/js/public-v2.js')): ?>
+        <script src="<?php echo BASE_URL; ?>assets/js/public-v2.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/public-v2.js'); ?>"></script>
+    <?php elseif (!empty($use_redesign_assets) && file_exists(__DIR__ . '/../assets/js/public-redesign.js')): ?>
+        <script src="<?php echo BASE_URL; ?>assets/js/public-redesign.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/public-redesign.js'); ?>"></script>
+    <?php endif; ?>
     
+    <?php if (empty($use_redesign_assets) && empty($use_v2_assets)): ?>
     <script>
         // Initialize AOS
         document.addEventListener("DOMContentLoaded", function() {
@@ -199,5 +209,6 @@ $contact_address = $settings['contact_address'] ?? '123 Healthcare Blvd, Suite 4
             });
         });
     </script>
+    <?php endif; ?>
 </body>
 </html>

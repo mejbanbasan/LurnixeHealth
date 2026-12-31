@@ -1,783 +1,342 @@
 <?php
 /**
- * Lurnixe Health Card System - System Preferences & Site Customizer
- * June 2026
+ * Lurnixe Health — Unified Website & Page Settings (Phase 4)
+ * Upgrades image fields to real Choose-File uploads + Media Library Picker + Remove/Reset.
+ * NO raw URL/path text inputs for images.
  */
-$page_title = "Preferences";
+$page_title = "Site & Page Settings";
 require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/includes/media-picker.php';
+require_once __DIR__ . '/../includes/card_renderer.php';
 
-$admin_id = $_SESSION['admin_id'];
-$admin_role = $_SESSION['admin_role'];
 $csrf = get_csrf_token();
-$success_msg = "";
-$error_msg = "";
+$success_msg = '';
+$error_msg = '';
+$active_tab = $_GET['tab'] ?? 'homepage';
 
-// Helper function to save setting
-function save_setting($pdo, $key, $value) {
-    $stmt = $pdo->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-    $stmt->execute([$key, $value, $value]);
-}
+$default_images = [
+    'home_hero_image' => 'assets/images/redesign/hero-banner-desktop.jpg',
+    'home_hero_image_mobile' => 'assets/images/redesign/hero-banner-mobile.jpg',
+    'about_image' => 'assets/images/redesign/about-team.jpg',
+    'card_sample_photo' => 'assets/images/redesign/ananya-verma-sample.jpg',
+];
 
-// 1. Process Actions (Delete Stat, Delete Nav)
-if (isset($_GET['action'])) {
-    $action = $_GET['action'];
-    $csrf_token = $_GET['csrf_token'] ?? '';
-    
-    if (!verify_csrf_token($csrf_token)) {
-        $error_msg = "Security token mismatch. Please try again.";
-    } else {
-        if ($action === 'delete_stat') {
-            $stat_id = intval($_GET['id'] ?? 0);
-            $stmt = $pdo->prepare("DELETE FROM stat_counters WHERE id = ?");
-            $stmt->execute([$stat_id]);
-            log_activity($pdo, $admin_id, 'delete_stat', null, "Deleted stats counter ID: $stat_id");
-            $success_msg = "Stats counter removed successfully.";
-        } elseif ($action === 'delete_nav') {
-            $nav_id = intval($_GET['id'] ?? 0);
-            // Delete child items first or set their parent to null
-            $stmt = $pdo->prepare("UPDATE nav_items SET parent_id = NULL WHERE parent_id = ?");
-            $stmt->execute([$nav_id]);
-            
-            $stmt = $pdo->prepare("DELETE FROM nav_items WHERE id = ?");
-            $stmt->execute([$nav_id]);
-            log_activity($pdo, $admin_id, 'delete_nav', null, "Deleted navbar item ID: $nav_id");
-            $success_msg = "Navbar menu item removed successfully.";
-        }
-    }
-}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf_token($_POST['csrf_token'] ?? '')) {
+    $section = $_POST['section'] ?? '';
+    $active_tab = $section;
+    try {
+        $textKeysBySection = [
+            'homepage' => ['home_hero_title', 'home_hero_highlight', 'home_hero_desc', 'home_cta1_label', 'home_cta1_url', 'home_cta2_label', 'home_cta2_url', 'home_intro_heading', 'home_intro_desc', 'home_final_cta_heading', 'home_final_cta_desc'],
+            'about' => ['about_heading', 'about_intro', 'about_story', 'about_mission', 'about_vision'],
+            'healthcard' => ['card_page_heading', 'card_page_desc'],
+            'card' => ['card_support_email', 'card_support_phone', 'card_website', 'card_default_validity_years', 'card_terms'],
+            'contact' => ['contact_phone', 'contact_email', 'contact_whatsapp', 'contact_address', 'working_hours', 'contact_map_url'],
+            'branding' => ['site_name', 'site_tagline'],
+            'footer' => ['footer_tagline', 'footer_description', 'footer_copyright'],
+            'seo' => ['meta_title', 'meta_description', 'meta_keywords'],
+            'social' => ['facebook_url', 'instagram_url', 'twitter_url', 'youtube_url', 'linkedin_url'],
+        ];
 
-// 2. Process POST Form Submissions
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Verify CSRF
-    $csrf_token = $_POST['csrf_token'] ?? '';
-    if (!verify_csrf_token($csrf_token)) {
-        $error_msg = "Security token mismatch. Please reload the page.";
-    } else {
-        $section = $_POST['section'] ?? '';
-        
-        // --- BRANDING ---
-        if ($section === 'branding') {
-            $site_name = trim($_POST['site_name'] ?? '');
-            $site_tagline = trim($_POST['site_tagline'] ?? '');
-            
-            save_setting($pdo, 'site_name', $site_name);
-            save_setting($pdo, 'site_tagline', $site_tagline);
-            
-            $branding_dir = __DIR__ . '/../uploads/branding/';
-            if (!file_exists($branding_dir)) {
-                mkdir($branding_dir, 0755, true);
+        $imageKeysBySection = [
+            'homepage' => ['home_hero_image' => 'hero_desktop', 'home_hero_image_mobile' => 'hero_mobile'],
+            'about' => ['about_image' => 'about'],
+            'card' => ['card_sample_photo' => 'sample_card'],
+        ];
+
+        if (isset($textKeysBySection[$section])) {
+            foreach ($textKeysBySection[$section] as $k) {
+                lx_save_setting($pdo, $k, trim((string)($_POST[$k] ?? '')));
             }
-            
-            // Upload Site Logo
-            if (isset($_FILES['logo']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
-                $file = $_FILES['logo'];
-                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-                if (in_array($ext, ['png', 'jpg', 'jpeg', 'svg'])) {
-                    $logo_filename = 'logo_' . time() . '.' . $ext;
-                    if (move_uploaded_file($file['tmp_name'], $branding_dir . $logo_filename)) {
-                        save_setting($pdo, 'logo_path', 'uploads/branding/' . $logo_filename);
+            if (isset($imageKeysBySection[$section])) {
+                foreach ($imageKeysBySection[$section] as $ik => $usage) {
+                    $uploaded = lx_handle_media_upload_field($pdo, $ik . '_file', $usage, (int)$admin_id);
+                    if ($uploaded !== null) {
+                        lx_save_setting($pdo, $ik, $uploaded);
+                    } elseif (($_POST['reset_' . $ik] ?? '0') === '1') {
+                        lx_save_setting($pdo, $ik, $default_images[$ik] ?? '');
+                    } elseif (isset($_POST[$ik])) {
+                        $val = trim((string)$_POST[$ik]);
+                        if ($val !== '' && !str_contains($val, '..') && !preg_match('/^https?:/i', $val)) {
+                            lx_save_setting($pdo, $ik, $val);
+                        }
                     }
                 }
             }
-            
-            // Upload Favicon
-            if (isset($_FILES['favicon']) && $_FILES['favicon']['error'] === UPLOAD_ERR_OK) {
-                $file = $_FILES['favicon'];
-                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-                if (in_array($ext, ['ico', 'png', 'gif'])) {
-                    $fav_filename = 'favicon_' . time() . '.' . $ext;
-                    if (move_uploaded_file($file['tmp_name'], $branding_dir . $fav_filename)) {
-                        save_setting($pdo, 'favicon_path', 'uploads/branding/' . $fav_filename);
+            if ($section === 'social') {
+                foreach (['show_facebook', 'show_instagram', 'show_twitter', 'show_youtube', 'show_linkedin'] as $tk) {
+                    lx_save_setting($pdo, $tk, isset($_POST[$tk]) ? '1' : '0');
+                }
+            }
+            if ($section === 'branding') {
+                if (($_POST['reset_logo'] ?? '0') === '1') {
+                    lx_save_setting($pdo, 'logo_path', 'assets/images/logo.png');
+                } elseif (isset($_FILES['logo']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
+                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                    $mime = finfo_file($finfo, $_FILES['logo']['tmp_name']);
+                    finfo_close($finfo);
+                    $ok = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/svg+xml' => 'svg'];
+                    if (isset($ok[$mime])) {
+                        $dir = __DIR__ . '/../uploads/branding/';
+                        if (!is_dir($dir)) mkdir($dir, 0755, true);
+                        $fname = 'logo_' . time() . '.' . $ok[$mime];
+                        if (move_uploaded_file($_FILES['logo']['tmp_name'], $dir . $fname)) {
+                            lx_save_setting($pdo, 'logo_path', 'uploads/branding/' . $fname);
+                        }
+                    } else {
+                        throw new RuntimeException('Logo must be PNG, JPG, or SVG.');
                     }
                 }
             }
-            
-            log_activity($pdo, $admin_id, 'update_branding', null, "Updated branding configurations");
-            $success_msg = "Logo & Branding preferences saved successfully.";
-        }
-        
-        // --- STATS COUNTERS (EDIT LIST) ---
-        elseif ($section === 'stats_list') {
-            if (isset($_POST['stats']) && is_array($_POST['stats'])) {
-                $stmt = $pdo->prepare("UPDATE stat_counters SET number = ?, label = ?, sort_order = ?, is_active = ? WHERE id = ?");
-                foreach ($_POST['stats'] as $stat_id => $data) {
-                    $num = trim($data['number'] ?? '');
-                    $label = trim($data['label'] ?? '');
-                    $order = intval($data['sort_order'] ?? 0);
-                    $active = isset($data['is_active']) ? 1 : 0;
-                    
-                    if (!empty($num) && !empty($label)) {
-                        $stmt->execute([$num, $label, $order, $active, $stat_id]);
-                    }
-                }
-            }
-            log_activity($pdo, $admin_id, 'update_stats_list', null, "Updated stats counter records");
-            $success_msg = "Stats counters updated successfully.";
-        }
-        
-        // --- ADD STAT COUNTER ---
-        elseif ($section === 'add_stat') {
-            $number = trim($_POST['number'] ?? '');
-            $label = trim($_POST['label'] ?? '');
-            $order = intval($_POST['sort_order'] ?? 0);
-            
-            if (empty($number) || empty($label)) {
-                $error_msg = "Please enter both a number (e.g. 100+) and a label.";
-            } else {
-                $stmt = $pdo->prepare("INSERT INTO stat_counters (number, label, sort_order, is_active) VALUES (?, ?, ?, 1)");
-                $stmt->execute([$number, $label, $order]);
-                log_activity($pdo, $admin_id, 'add_stat', null, "Created new stats counter: $number $label");
-                $success_msg = "New stats counter added successfully.";
-            }
-        }
-        
-        // --- NAVBAR ITEMS (EDIT LIST) ---
-        elseif ($section === 'navbar_list') {
-            if (isset($_POST['navs']) && is_array($_POST['navs'])) {
-                $stmt = $pdo->prepare("UPDATE nav_items SET label = ?, url = ?, parent_id = ?, sort_order = ?, is_active = ? WHERE id = ?");
-                foreach ($_POST['navs'] as $nav_id => $data) {
-                    $lbl = trim($data['label'] ?? '');
-                    $url = trim($data['url'] ?? '');
-                    $parent = (!empty($data['parent_id'])) ? intval($data['parent_id']) : null;
-                    $order = intval($data['sort_order'] ?? 0);
-                    $active = isset($data['is_active']) ? 1 : 0;
-                    
-                    // Prevent circular parenting
-                    if ($parent == $nav_id) {
-                        $parent = null;
-                    }
-                    
-                    if (!empty($lbl) && !empty($url)) {
-                        $stmt->execute([$lbl, $url, $parent, $order, $active, $nav_id]);
-                    }
-                }
-            }
-            log_activity($pdo, $admin_id, 'update_navbar_list', null, "Updated navbar links schema");
-            $success_msg = "Navbar menu configuration saved successfully.";
-        }
-        
-        // --- ADD NAVBAR ITEM ---
-        elseif ($section === 'add_nav') {
-            $label = trim($_POST['label'] ?? '');
+            log_activity($pdo, $admin_id, 'update_settings_' . $section, null, "Updated $section settings");
+            $success_msg = ucfirst($section) . ' settings saved and reflected on the public website.';
+        } elseif ($section === 'add_nav') {
+            $active_tab = 'nav';
+            $lbl = trim($_POST['label'] ?? '');
             $url = trim($_POST['url'] ?? '');
-            $parent = (!empty($_POST['parent_id'])) ? intval($_POST['parent_id']) : null;
-            $order = intval($_POST['sort_order'] ?? 0);
-            
-            if (empty($label) || empty($url)) {
-                $error_msg = "Please fill in both the Menu Label and URL fields.";
-            } else {
-                $stmt = $pdo->prepare("INSERT INTO nav_items (label, url, parent_id, sort_order, is_active) VALUES (?, ?, ?, ?, 1)");
-                $stmt->execute([$label, $url, $parent, $order]);
-                log_activity($pdo, $admin_id, 'add_nav', null, "Created navbar link: $label ($url)");
-                $success_msg = "New navbar item added successfully.";
+            $ord = intval($_POST['sort_order'] ?? 0);
+            if ($lbl !== '' && $url !== '') {
+                $pdo->prepare("INSERT INTO nav_items (label, url, parent_id, sort_order, is_active) VALUES (?, ?, NULL, ?, 1)")->execute([$lbl, $url, $ord]);
+                $success_msg = 'Navigation link added.';
+            }
+        } elseif ($section === 'delete_nav') {
+            $active_tab = 'nav';
+            $nid = intval($_POST['nav_id'] ?? 0);
+            if ($nid > 0) {
+                $pdo->prepare("DELETE FROM nav_items WHERE id = ?")->execute([$nid]);
+                $success_msg = 'Navigation link deleted.';
             }
         }
-        
-        // --- SOCIAL LINKS ---
-        elseif ($section === 'social') {
-            $platforms = ['facebook', 'instagram', 'twitter', 'youtube', 'linkedin'];
-            foreach ($platforms as $platform) {
-                $url_val = trim($_POST[$platform . '_url'] ?? '');
-                $show_val = isset($_POST['show_' . $platform]) ? '1' : '0';
-                
-                save_setting($pdo, $platform . '_url', $url_val);
-                save_setting($pdo, 'show_' . $platform, $show_val);
-            }
-            log_activity($pdo, $admin_id, 'update_social_links', null, "Updated dynamic social links config");
-            $success_msg = "Social media links updated successfully.";
-        }
-        
-        // --- CONTACT INFO ---
-        elseif ($section === 'contact') {
-            $phone = trim($_POST['contact_phone'] ?? '');
-            $email = trim($_POST['contact_email'] ?? '');
-            $address = trim($_POST['contact_address'] ?? '');
-            $whatsapp = trim($_POST['contact_whatsapp'] ?? '');
-            
-            // Clean whatsapp to only contain numeric characters
-            $whatsapp = preg_replace('/[^0-9]/', '', $whatsapp);
-            
-            save_setting($pdo, 'contact_phone', $phone);
-            save_setting($pdo, 'contact_email', $email);
-            save_setting($pdo, 'contact_address', $address);
-            save_setting($pdo, 'contact_whatsapp', $whatsapp);
-            
-            log_activity($pdo, $admin_id, 'update_contact_info', null, "Updated dynamic contact numbers");
-            $success_msg = "Contact details updated successfully.";
-        }
-        
-        // --- FOOTER CONFIG ---
-        elseif ($section === 'footer') {
-            $tagline = trim($_POST['footer_tagline'] ?? '');
-            $copyright = trim($_POST['footer_copyright'] ?? '');
-            $desc = trim($_POST['footer_description'] ?? '');
-            
-            save_setting($pdo, 'footer_tagline', $tagline);
-            save_setting($pdo, 'footer_copyright', $copyright);
-            save_setting($pdo, 'footer_description', $desc);
-            
-            log_activity($pdo, $admin_id, 'update_footer_settings', null, "Updated footer layouts");
-            $success_msg = "Footer layout configurations saved successfully.";
-        }
-        
-        // --- SEO SETTINGS ---
-        elseif ($section === 'seo') {
-            $title = trim($_POST['meta_title'] ?? '');
-            $desc = trim($_POST['meta_description'] ?? '');
-            $keywords = trim($_POST['meta_keywords'] ?? '');
-            
-            save_setting($pdo, 'meta_title', $title);
-            save_setting($pdo, 'meta_description', $desc);
-            save_setting($pdo, 'meta_keywords', $keywords);
-            
-            log_activity($pdo, $admin_id, 'update_seo_settings', null, "Updated dynamic SEO tags");
-            $success_msg = "SEO settings saved successfully.";
-        }
+    } catch (RuntimeException $re) {
+        $error_msg = $re->getMessage();
+    } catch (Throwable $e) {
+        error_log('preferences error: ' . $e->getMessage());
+        $error_msg = 'Could not save settings. Please try again.';
     }
 }
 
-// 3. Fetch Settings & Data for rendering
-$settings = [];
-$stmt = $pdo->query("SELECT setting_key, setting_value FROM site_settings");
-while ($row = $stmt->fetch()) {
-    $settings[$row['setting_key']] = $row['setting_value'];
-}
+$settings = lx_get_settings($pdo);
+$card_cfg = lx_get_card_settings($pdo, $settings);
+$library_items = lx_collect_library_images($pdo);
+$nav_items = [];
+try {
+    $nav_items = $pdo->query("SELECT * FROM nav_items ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {}
 
-// Fetch stats counters
-$stats_counters = $pdo->query("SELECT * FROM stat_counters ORDER BY sort_order ASC, id ASC")->fetchAll();
-
-// Fetch navbar items
-$nav_items = $pdo->query("SELECT * FROM nav_items ORDER BY sort_order ASC, id ASC")->fetchAll();
-// Map navbar parent items for drop-down (items where parent_id is null)
-$parent_navs = array_filter($nav_items, function($item) {
-    return is_null($item['parent_id']);
-});
-
-// Determine active tab after POST redirect simulation
-$active_tab = $_POST['section'] ?? ($_GET['section'] ?? 'branding');
-if ($active_tab === 'stats_list' || $active_tab === 'add_stat') $active_tab = 'stats';
-if ($active_tab === 'navbar_list' || $active_tab === 'add_nav') $active_tab = 'navbar-menu';
+$tabs = [
+    'homepage' => ['Homepage', 'fa-house'],
+    'about' => ['About Page', 'fa-circle-info'],
+    'healthcard' => ['Health Card Page', 'fa-id-card'],
+    'contact' => ['Contact Info', 'fa-phone'],
+    'card' => ['Health Card Settings', 'fa-id-card'],
+    'branding' => ['Branding', 'fa-palette'],
+    'nav' => ['Navigation', 'fa-bars'],
+    'footer' => ['Footer', 'fa-window-minimize'],
+    'social' => ['Social Links', 'fa-share-nodes'],
+    'seo' => ['SEO', 'fa-magnifying-glass'],
+];
 ?>
 
-<div class="row mb-4">
-    <div class="col-12">
-        <h2 class="text-dark fw-bold font-heading">System Preferences</h2>
-        <p class="text-muted small">Configure global branding logos, stats counters, header menus, social media portals, and metadata options dynamically.</p>
+<div class="adm-page-head">
+    <div>
+        <h1>Website &amp; Page Settings</h1>
+        <p>Edit public headings, upload images directly with Choose File or Media Library, and manage site details.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="cms-services.php" class="adm-shortcut"><i class="fa-solid fa-hand-holding-medical"></i> Services</a>
+        <a href="cms-faqs.php" class="adm-shortcut"><i class="fa-solid fa-circle-question"></i> FAQs</a>
+        <a href="cms-media.php" class="adm-shortcut"><i class="fa-solid fa-images"></i> Media Library</a>
     </div>
 </div>
 
-<?php if (!empty($success_msg)): ?>
-    <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm" role="alert">
-        <i class="fa-solid fa-circle-check me-2"></i> <?php echo $success_msg; ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-<?php endif; ?>
+<?php if ($success_msg !== ''): ?><div class="alert alert-success alert-dismissible fade show"><i class="fa-solid fa-circle-check me-2"></i><?php echo htmlspecialchars($success_msg); ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div><?php endif; ?>
+<?php if ($error_msg !== ''): ?><div class="alert alert-danger alert-dismissible fade show"><i class="fa-solid fa-circle-exclamation me-2"></i><?php echo htmlspecialchars($error_msg); ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div><?php endif; ?>
 
-<?php if (!empty($error_msg)): ?>
-    <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm" role="alert">
-        <i class="fa-solid fa-triangle-exclamation me-2"></i> <?php echo $error_msg; ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-<?php endif; ?>
-
-<!-- Tabs navigation -->
-<ul class="nav nav-pills mb-4 gap-2 flex-wrap" id="preferencesTabs" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 <?php echo ($active_tab === 'branding') ? 'active' : ''; ?>" id="branding-tab" data-bs-toggle="pill" data-bs-target="#branding" type="button" role="tab" aria-controls="branding" aria-selected="true"><i class="fa-solid fa-copyright me-2"></i>Logo & Branding</button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 <?php echo ($active_tab === 'stats') ? 'active' : ''; ?>" id="stats-tab" data-bs-toggle="pill" data-bs-target="#stats" type="button" role="tab" aria-controls="stats" aria-selected="false"><i class="fa-solid fa-chart-simple me-2"></i>Stats Counter</button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 <?php echo ($active_tab === 'navbar-menu') ? 'active' : ''; ?>" id="navbar-tab" data-bs-toggle="pill" data-bs-target="#navbar-menu" type="button" role="tab" aria-controls="navbar-menu" aria-selected="false"><i class="fa-solid fa-bars me-2"></i>Navbar Menu</button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 <?php echo ($active_tab === 'social') ? 'active' : ''; ?>" id="social-tab" data-bs-toggle="pill" data-bs-target="#social" type="button" role="tab" aria-controls="social" aria-selected="false"><i class="fa-solid fa-share-nodes me-2"></i>Social Links</button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 <?php echo ($active_tab === 'contact') ? 'active' : ''; ?>" id="contact-tab" data-bs-toggle="pill" data-bs-target="#contact" type="button" role="tab" aria-controls="contact" aria-selected="false"><i class="fa-solid fa-phone me-2"></i>Contact Info</button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 <?php echo ($active_tab === 'footer') ? 'active' : ''; ?>" id="footer-tab" data-bs-toggle="pill" data-bs-target="#footer" type="button" role="tab" aria-controls="footer" aria-selected="false"><i class="fa-solid fa-rectangle-list me-2"></i>Footer Options</button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link rounded-pill px-4 <?php echo ($active_tab === 'seo') ? 'active' : ''; ?>" id="seo-tab" data-bs-toggle="pill" data-bs-target="#seo" type="button" role="tab" aria-controls="seo" aria-selected="false"><i class="fa-solid fa-magnifying-glass me-2"></i>SEO Settings</button>
-    </li>
+<ul class="nav nav-pills flex-wrap gap-1 mb-4">
+    <?php foreach ($tabs as $tk => [$tl, $ti]): ?>
+        <li class="nav-item">
+            <a class="nav-link rounded-pill px-3 small fw-semibold <?php echo $active_tab === $tk ? 'active' : 'bg-white border text-dark'; ?>" href="preferences.php?tab=<?php echo $tk; ?>">
+                <i class="fa-solid <?php echo $ti; ?> me-1"></i><?php echo $tl; ?>
+            </a>
+        </li>
+    <?php endforeach; ?>
 </ul>
 
-<!-- Tabs content -->
-<div class="tab-content bg-white p-4 rounded-3 shadow-sm border mb-5" id="preferencesTabsContent">
-    
-    <!-- 1. LOGO & BRANDING -->
-    <div class="tab-pane fade <?php echo ($active_tab === 'branding') ? 'show active' : ''; ?>" id="branding" role="tabpanel" aria-labelledby="branding-tab">
-        <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2">Logo & Branding Details</h5>
-        <form action="" method="POST" enctype="multipart/form-data" class="needs-validation" novalidate>
-            <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-            <input type="hidden" name="section" value="branding">
-            
-            <div class="row g-4">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label for="site_name" class="form-label small fw-bold">Site Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="site_name" name="site_name" required value="<?php echo htmlspecialchars($settings['site_name'] ?? ''); ?>">
-                        <div class="invalid-feedback">Please enter the Site Brand Name.</div>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="site_tagline" class="form-label small fw-bold">Site Tagline</label>
-                        <input type="text" class="form-control rounded-2" id="site_tagline" name="site_tagline" value="<?php echo htmlspecialchars($settings['site_tagline'] ?? ''); ?>">
-                    </div>
-                </div>
-                
-                <div class="col-md-6 text-center text-md-start">
-                    <div class="row">
-                        <!-- Logo Upload -->
-                        <div class="col-sm-6 mb-3">
-                            <label class="form-label small fw-bold d-block">Website Logo</label>
-                            <div class="border rounded-3 p-3 bg-light mb-2 d-flex align-items-center justify-content-center" style="height: 100px; overflow: hidden;">
-                                <?php if (!empty($settings['logo_path']) && file_exists(__DIR__ . '/../' . $settings['logo_path'])): ?>
-                                    <img src="<?php echo BASE_URL . $settings['logo_path']; ?>" class="img-fluid" style="width: 180px; height: auto; object-fit: contain;" alt="Logo">
-                                <?php else: ?>
-                                    <span class="text-muted small">No Logo Uploaded</span>
-                                <?php endif; ?>
-                            </div>
-                            <input type="file" class="form-control form-control-sm" name="logo" accept="image/png, image/jpeg, image/svg+xml">
-                            <span class="text-muted small" style="font-size: 0.7rem;">PNG, JPG or SVG formats only.</span>
-                        </div>
-                        
-                        <!-- Favicon Upload -->
-                        <div class="col-sm-6 mb-3">
-                            <label class="form-label small fw-bold d-block">Favicon</label>
-                            <div class="border rounded-3 p-3 bg-light mb-2 d-flex align-items-center justify-content-center" style="height: 100px; overflow: hidden;">
-                                <?php if (!empty($settings['favicon_path']) && file_exists(__DIR__ . '/../' . $settings['favicon_path'])): ?>
-                                    <img src="<?php echo BASE_URL . $settings['favicon_path']; ?>" style="width: 32px; height: 32px;" alt="Favicon">
-                                <?php else: ?>
-                                    <span class="text-muted small">No Favicon</span>
-                                <?php endif; ?>
-                            </div>
-                            <input type="file" class="form-control form-control-sm" name="favicon" accept="image/x-icon, image/png">
-                            <span class="text-muted small" style="font-size: 0.7rem;">ICO or PNG formats only.</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="col-12 mt-4 border-top pt-3">
-                    <button type="submit" class="btn btn-success rounded-pill px-5">
-                        <i class="fa-solid fa-floppy-disk me-2"></i> Save Branding Preferences
-                    </button>
-                </div>
-            </div>
-        </form>
+<div class="table-card">
+<?php if ($active_tab === 'homepage'): ?>
+    <form method="POST" action="preferences.php?tab=homepage" enctype="multipart/form-data" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>">
+        <input type="hidden" name="section" value="homepage">
+        <div class="col-md-6"><label class="form-label small fw-bold">Hero Headline Line 1</label><input type="text" name="home_hero_title" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_hero_title', 'Better Care.')); ?>"></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Hero Highlighted Line</label><input type="text" name="home_hero_highlight" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_hero_highlight', 'Closer to Your Family.')); ?>"></div>
+        <div class="col-12"><label class="form-label small fw-bold">Hero Description</label><textarea name="home_hero_desc" class="form-control" rows="2"><?php echo htmlspecialchars(lx_setting($settings, 'home_hero_desc', "Keep your family's health card information within easy reach. Scan your card, check membership details and request appointments from one place.")); ?></textarea></div>
+        <div class="col-lg-6"><?php echo lx_render_media_picker('home_hero_image', 'Desktop Hero Image', lx_setting($settings, 'home_hero_image', $default_images['home_hero_image']), $default_images['home_hero_image']); ?></div>
+        <div class="col-lg-6"><?php echo lx_render_media_picker('home_hero_image_mobile', 'Mobile Hero Image', lx_setting($settings, 'home_hero_image_mobile', $default_images['home_hero_image_mobile']), $default_images['home_hero_image_mobile']); ?></div>
+        <div class="col-md-3"><label class="form-label small fw-bold">Primary Button Label</label><input type="text" name="home_cta1_label" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_cta1_label', 'Explore Health Card')); ?>"></div>
+        <div class="col-md-3"><label class="form-label small fw-bold">Primary Button Destination</label><input type="text" name="home_cta1_url" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_cta1_url', 'health-card.php')); ?>"></div>
+        <div class="col-md-3"><label class="form-label small fw-bold">Secondary Button Label</label><input type="text" name="home_cta2_label" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_cta2_label', 'Request Appointment')); ?>"></div>
+        <div class="col-md-3"><label class="form-label small fw-bold">Secondary Button Destination</label><input type="text" name="home_cta2_url" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_cta2_url', 'contact.php?request=appointment#inquiry')); ?>"></div>
+        <div class="col-12"><label class="form-label small fw-bold">Intro Heading</label><input type="text" name="home_intro_heading" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_intro_heading', 'One place for your family health card.')); ?>"></div>
+        <div class="col-12"><label class="form-label small fw-bold">Intro Paragraph</label><textarea name="home_intro_desc" class="form-control" rows="2"><?php echo htmlspecialchars(lx_setting($settings, 'home_intro_desc', 'Lurnixe Health keeps your member ID, validity status, family details and emergency contact information easy to access from any phone.')); ?></textarea></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Final CTA Heading</label><input type="text" name="home_final_cta_heading" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_final_cta_heading', "Take the Next Step for Your Family's Health.")); ?>"></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Final CTA Description</label><input type="text" name="home_final_cta_desc" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'home_final_cta_desc', 'Send an enrollment request or speak with our support team to get started with the Lurnixe Family Health Card.')); ?>"></div>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Homepage Settings</button></div>
+    </form>
+
+<?php elseif ($active_tab === 'about'): ?>
+    <form method="POST" action="preferences.php?tab=about" enctype="multipart/form-data" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="about">
+        <div class="col-12"><label class="form-label small fw-bold">About Heading</label><input type="text" name="about_heading" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'about_heading', 'Making Family Health Details Easier to Carry and Access.')); ?>"></div>
+        <div class="col-12"><?php echo lx_render_media_picker('about_image', 'About Page Photo', lx_setting($settings, 'about_image', $default_images['about_image']), $default_images['about_image']); ?></div>
+        <div class="col-12"><label class="form-label small fw-bold">Introduction</label><textarea name="about_intro" class="form-control" rows="2"><?php echo htmlspecialchars(lx_setting($settings, 'about_intro')); ?></textarea></div>
+        <div class="col-12"><label class="form-label small fw-bold">Our Story</label><textarea name="about_story" class="form-control" rows="3"><?php echo htmlspecialchars(lx_setting($settings, 'about_story')); ?></textarea></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Mission</label><textarea name="about_mission" class="form-control" rows="3"><?php echo htmlspecialchars(lx_setting($settings, 'about_mission')); ?></textarea></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Vision</label><textarea name="about_vision" class="form-control" rows="3"><?php echo htmlspecialchars(lx_setting($settings, 'about_vision')); ?></textarea></div>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save About Page</button></div>
+    </form>
+
+<?php elseif ($active_tab === 'healthcard'): ?>
+    <form method="POST" action="preferences.php?tab=healthcard" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="healthcard">
+        <div class="col-12"><label class="form-label small fw-bold">Health Card Page Heading</label><input type="text" name="card_page_heading" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_page_heading', 'Lurnixe Family Health Card')); ?>"></div>
+        <div class="col-12"><label class="form-label small fw-bold">Health Card Page Intro</label><textarea name="card_page_desc" class="form-control" rows="3"><?php echo htmlspecialchars(lx_setting($settings, 'card_page_desc')); ?></textarea></div>
+        <div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Page Text</button><a href="preferences.php?tab=card" class="btn btn-outline-primary">Health Card Settings</a></div>
+    </form>
+
+<?php elseif ($active_tab === 'card'): ?>
+    <?php
+        echo lx_render_card_styles();
+        $sample_photo = lx_setting($settings, 'card_sample_photo', $default_images['card_sample_photo']);
+        $sample_member = [
+            'member_id' => 'LFC000000',
+            'name' => 'Ananya Verma',
+            'blood_group' => 'AB+',
+            'validity_date' => '2027-09-30',
+            'status' => 'active',
+            'photo' => $sample_photo,
+        ];
+    ?>
+    <form method="POST" action="preferences.php?tab=card" enctype="multipart/form-data" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="card">
+        <div class="col-12"><p class="small text-muted mb-1">These details appear on the official approved Lurnixe Family Health Card (preview, PDF download, and print).</p></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Support Email</label><input type="email" name="card_support_email" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_support_email', $settings['contact_email'] ?? 'support@lurnixehealth.com')); ?>"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Support Phone (optional — blank hides on card)</label><input type="text" name="card_support_phone" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_support_phone', '')); ?>" placeholder="Leave blank if not configured"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Website Address</label><input type="text" name="card_website" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_website', 'www.lurnixehealth.com')); ?>"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Default Validity Duration</label>
+            <select name="card_default_validity_years" class="form-select">
+                <?php $vy = max(1, min(5, intval($settings['card_default_validity_years'] ?? 1))); for ($y = 1; $y <= 5; $y++): ?>
+                    <option value="<?php echo $y; ?>" <?php echo $vy === $y ? 'selected' : ''; ?>><?php echo $y; ?> Year<?php echo $y > 1 ? 's' : ''; ?></option>
+                <?php endfor; ?>
+            </select>
+        </div>
+        <div class="col-md-8"><label class="form-label small fw-bold">Lost Card Instructions (Back Side)</label><input type="text" name="card_terms" class="form-control" value="<?php echo htmlspecialchars(lx_setting($settings, 'card_terms', 'If found, please contact member support.')); ?>"></div>
+        <div class="col-12"><?php echo lx_render_media_picker('card_sample_photo', 'Public Sample Card Portrait (Demo Only)', $sample_photo, $default_images['card_sample_photo']); ?></div>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Health Card Settings</button> <a href="cards.php" class="btn btn-outline-primary">View Member Cards</a></div>
+    </form>
+
+    <hr class="my-4">
+    <h2 class="fs-6 fw-bold mb-3">Sample Card Preview (Demo Only)</h2>
+    <div class="row g-4">
+        <div class="col-lg-6"><?php echo lx_render_card_face('front', $sample_member, $card_cfg, ['is_sample' => true]); ?></div>
+        <div class="col-lg-6"><?php echo lx_render_card_face('back', $sample_member, $card_cfg, ['is_sample' => true]); ?></div>
     </div>
-    
-    <!-- 2. STATS COUNTER -->
-    <div class="tab-pane fade <?php echo ($active_tab === 'stats') ? 'show active' : ''; ?>" id="stats" role="tabpanel" aria-labelledby="stats-tab">
-        <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2">Stats Counter Directory</h5>
-        
-        <!-- List / Edit Counters Form -->
-        <form action="" method="POST" class="needs-validation mb-5" novalidate>
-            <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-            <input type="hidden" name="section" value="stats_list">
-            
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped align-middle small">
-                    <thead class="bg-light">
-                        <tr class="fw-bold">
-                            <th style="width: 150px;">Number (e.g. 500+)</th>
-                            <th>Label Title (e.g. Doctors)</th>
-                            <th style="width: 100px;">Sort Order</th>
-                            <th style="width: 100px;" class="text-center">Status</th>
-                            <th style="width: 80px;" class="text-center">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (empty($stats_counters)): ?>
-                            <tr>
-                                <td colspan="5" class="text-center text-muted py-3">No stats counters defined yet. Add one below.</td>
-                            </tr>
-                        <?php else: ?>
-                            <?php foreach ($stats_counters as $stat): ?>
-                                <tr>
-                                    <td>
-                                        <input type="text" class="form-control form-control-sm rounded-2" name="stats[<?php echo $stat['id']; ?>][number]" required value="<?php echo htmlspecialchars($stat['number']); ?>">
-                                    </td>
-                                    <td>
-                                        <input type="text" class="form-control form-control-sm rounded-2" name="stats[<?php echo $stat['id']; ?>][label]" required value="<?php echo htmlspecialchars($stat['label']); ?>">
-                                    </td>
-                                    <td>
-                                        <input type="number" class="form-control form-control-sm rounded-2" name="stats[<?php echo $stat['id']; ?>][sort_order]" required value="<?php echo htmlspecialchars($stat['sort_order']); ?>">
-                                    </td>
-                                    <td class="text-center">
-                                        <div class="form-check form-switch d-inline-block">
-                                            <input class="form-check-input" type="checkbox" name="stats[<?php echo $stat['id']; ?>][is_active]" value="1" <?php echo ($stat['is_active'] == 1) ? 'checked' : ''; ?>>
-                                        </div>
-                                    </td>
-                                    <td class="text-center">
-                                        <a href="preferences.php?action=delete_stat&id=<?php echo $stat['id']; ?>&csrf_token=<?php echo $csrf; ?>" class="btn btn-sm btn-outline-danger border-0 rounded-circle" onclick="return confirm('Are you sure you want to delete this stats counter?');">
-                                            <i class="fa-solid fa-trash-can"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
+
+<?php elseif ($active_tab === 'contact'): ?>
+    <form method="POST" action="preferences.php?tab=contact" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="contact">
+        <div class="col-md-4"><label class="form-label small fw-bold">Phone Number</label><input type="text" name="contact_phone" class="form-control" value="<?php echo htmlspecialchars($settings['contact_phone'] ?? ''); ?>"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">Email Address</label><input type="email" name="contact_email" class="form-control" value="<?php echo htmlspecialchars($settings['contact_email'] ?? ''); ?>"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">WhatsApp Number (digits only)</label><input type="text" name="contact_whatsapp" class="form-control" value="<?php echo htmlspecialchars($settings['contact_whatsapp'] ?? ''); ?>"></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Office Address (leave blank to hide)</label><textarea name="contact_address" class="form-control" rows="2"><?php echo htmlspecialchars($settings['contact_address'] ?? ''); ?></textarea></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Working Hours (optional)</label><input type="text" name="working_hours" class="form-control" value="<?php echo htmlspecialchars($settings['working_hours'] ?? ''); ?>" placeholder="e.g. Mon–Sat, 9:00 AM – 6:00 PM"></div>
+        <div class="col-12"><label class="form-label small fw-bold">Google Maps / Directions Link (optional)</label><input type="url" name="contact_map_url" class="form-control" value="<?php echo htmlspecialchars($settings['contact_map_url'] ?? ''); ?>" placeholder="https://maps.google.com/..."></div>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Contact Info</button></div>
+    </form>
+
+<?php elseif ($active_tab === 'branding'): ?>
+    <form method="POST" action="preferences.php?tab=branding" enctype="multipart/form-data" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="branding">
+        <div class="col-md-6"><label class="form-label small fw-bold">Site Name</label><input type="text" name="site_name" class="form-control" value="<?php echo htmlspecialchars($settings['site_name'] ?? 'LurnixeHealth'); ?>"></div>
+        <div class="col-md-6"><label class="form-label small fw-bold">Tagline</label><input type="text" name="site_tagline" class="form-control" value="<?php echo htmlspecialchars($settings['site_tagline'] ?? ''); ?>"></div>
+        <div class="col-md-6">
+            <label class="form-label small fw-bold">Upload New Logo (PNG / JPG / SVG)</label>
+            <input type="file" name="logo" class="form-control" accept="image/png,image/jpeg,image/svg+xml">
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" name="reset_logo" value="1" id="resetLogo">
+                <label class="form-check-label small text-muted" for="resetLogo">Reset logo back to official default</label>
             </div>
-            
-            <?php if (!empty($stats_counters)): ?>
-                <button type="submit" class="btn btn-success rounded-pill px-4 mt-2">
-                    <i class="fa-solid fa-floppy-disk me-2"></i> Save All Counter Changes
-                </button>
-            <?php endif; ?>
-        </form>
-        
-        <!-- Add Counter Box -->
-        <div class="card border rounded-3 p-4 bg-light">
-            <h6 class="text-dark fw-bold mb-3"><i class="fa-solid fa-square-plus text-primary me-2"></i>Add New Stats Counter</h6>
-            <form action="" method="POST" class="needs-validation" novalidate>
-                <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-                <input type="hidden" name="section" value="add_stat">
-                
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <label for="add_stat_number" class="form-label small fw-bold">Number Value <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm rounded-2" id="add_stat_number" name="number" required placeholder="e.g. 500+, 10k+">
-                        <div class="invalid-feedback">Please enter the counter number.</div>
-                    </div>
-                    
-                    <div class="col-md-5">
-                        <label for="add_stat_label" class="form-label small fw-bold">Label Description <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm rounded-2" id="add_stat_label" name="label" required placeholder="e.g. Happy Users, Specialists">
-                        <div class="invalid-feedback">Please enter the label title.</div>
-                    </div>
-                    
-                    <div class="col-md-3">
-                        <label for="add_stat_order" class="form-label small fw-bold">Sort Order</label>
-                        <input type="number" class="form-control form-control-sm rounded-2" id="add_stat_order" name="sort_order" value="0">
-                    </div>
-                    
-                    <div class="col-12 text-end">
-                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4">
-                            <i class="fa-solid fa-plus me-1"></i> Add Counter Row
-                        </button>
-                    </div>
-                </div>
+        </div>
+        <div class="col-md-6 d-flex align-items-center gap-3">
+            <div class="border rounded-3 p-3 bg-white"><img src="<?php echo BASE_URL . htmlspecialchars(lx_setting($settings, 'logo_path', 'assets/images/logo.png')); ?>" alt="Current Logo" style="max-height:48px;"></div>
+            <div class="rounded-3 p-3" style="background:#073B4C;"><img src="<?php echo BASE_URL; ?>assets/images/logo-light.png" alt="Dark Sidebar Logo" style="max-height:40px;"></div>
+        </div>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Branding</button></div>
+    </form>
+
+<?php elseif ($active_tab === 'nav'): ?>
+    <div class="row g-4">
+        <div class="col-md-5">
+            <h2 class="fs-6 fw-bold mb-3">Add Navigation Item</h2>
+            <form method="POST" action="preferences.php?tab=nav">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="add_nav">
+                <div class="mb-2"><label class="form-label small fw-bold">Label</label><input type="text" name="label" class="form-control" required></div>
+                <div class="mb-2"><label class="form-label small fw-bold">Page File</label><input type="text" name="url" class="form-control" required placeholder="services.php"></div>
+                <div class="mb-3"><label class="form-label small fw-bold">Sort Order</label><input type="number" name="sort_order" class="form-control" value="5"></div>
+                <button type="submit" class="btn btn-success w-100">Add Link</button>
             </form>
         </div>
-    </div>
-    
-    <!-- 3. NAVBAR MENU -->
-    <div class="tab-pane fade <?php echo ($active_tab === 'navbar-menu') ? 'show active' : ''; ?>" id="navbar-menu" role="tabpanel" aria-labelledby="navbar-tab">
-        <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2">Navbar Navigation Layout</h5>
-        
-        <!-- List / Edit Navbar Form -->
-        <form action="" method="POST" class="needs-validation mb-5" novalidate>
-            <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-            <input type="hidden" name="section" value="navbar_list">
-            
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped align-middle small">
-                    <thead class="bg-light">
-                        <tr class="fw-bold">
-                            <th>Menu Label Title</th>
-                            <th>Page Link / URL Destination</th>
-                            <th style="width: 200px;">Parent Menu (For Dropdowns)</th>
-                            <th style="width: 100px;">Sort Order</th>
-                            <th style="width: 100px;" class="text-center">Status</th>
-                            <th style="width: 80px;" class="text-center">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (empty($nav_items)): ?>
-                            <tr>
-                                <td colspan="6" class="text-center text-muted py-3">No navbar menu items configured. Add one below.</td>
-                            </tr>
-                        <?php else: ?>
-                            <?php foreach ($nav_items as $nav): ?>
-                                <tr>
-                                    <td>
-                                        <input type="text" class="form-control form-control-sm rounded-2 fw-semibold" name="navs[<?php echo $nav['id']; ?>][label]" required value="<?php echo htmlspecialchars($nav['label']); ?>">
-                                    </td>
-                                    <td>
-                                        <input type="text" class="form-control form-control-sm rounded-2 font-code" name="navs[<?php echo $nav['id']; ?>][url]" required value="<?php echo htmlspecialchars($nav['url']); ?>">
-                                    </td>
-                                    <td>
-                                        <select class="form-select form-select-sm rounded-2" name="navs[<?php echo $nav['id']; ?>][parent_id]">
-                                            <option value="">None (Top Level)</option>
-                                            <?php foreach ($parent_navs as $pn): ?>
-                                                <?php if ($pn['id'] != $nav['id']): ?>
-                                                    <option value="<?php echo $pn['id']; ?>" <?php echo ($pn['id'] == $nav['parent_id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($pn['label']); ?></option>
-                                                <?php endif; ?>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <input type="number" class="form-control form-control-sm rounded-2" name="navs[<?php echo $nav['id']; ?>][sort_order]" required value="<?php echo htmlspecialchars($nav['sort_order']); ?>">
-                                    </td>
-                                    <td class="text-center">
-                                        <div class="form-check form-switch d-inline-block">
-                                            <input class="form-check-input" type="checkbox" name="navs[<?php echo $nav['id']; ?>][is_active]" value="1" <?php echo ($nav['is_active'] == 1) ? 'checked' : ''; ?>>
-                                        </div>
-                                    </td>
-                                    <td class="text-center">
-                                        <a href="preferences.php?action=delete_nav&id=<?php echo $nav['id']; ?>&csrf_token=<?php echo $csrf; ?>" class="btn btn-sm btn-outline-danger border-0 rounded-circle" onclick="return confirm('Are you sure you want to delete this navbar menu item? Parent items will set child items to Top Level.');">
-                                            <i class="fa-solid fa-trash-can"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-            
-            <?php if (!empty($nav_items)): ?>
-                <button type="submit" class="btn btn-success rounded-pill px-4 mt-2">
-                    <i class="fa-solid fa-floppy-disk me-2"></i> Save Menu Changes
-                </button>
-            <?php endif; ?>
-        </form>
-        
-        <!-- Add Navbar Item Box -->
-        <div class="card border rounded-3 p-4 bg-light">
-            <h6 class="text-dark fw-bold mb-3"><i class="fa-solid fa-square-plus text-primary me-2"></i>Add New Navbar Link</h6>
-            <form action="" method="POST" class="needs-validation" novalidate>
-                <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-                <input type="hidden" name="section" value="add_nav">
-                
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <label for="add_nav_label" class="form-label small fw-bold">Menu Label <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm rounded-2" id="add_nav_label" name="label" required placeholder="e.g. Services, About">
-                        <div class="invalid-feedback">Please enter the label name.</div>
-                    </div>
-                    
-                    <div class="col-md-3">
-                        <label for="add_nav_url" class="form-label small fw-bold">Page Link / URL <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm rounded-2 font-code" id="add_nav_url" name="url" required placeholder="e.g. services.php, #about">
-                        <div class="invalid-feedback">Please enter the URL destination.</div>
-                    </div>
-                    
-                    <div class="col-md-3">
-                        <label for="add_nav_parent" class="form-label small fw-bold">Parent Category</label>
-                        <select class="form-select form-select-sm rounded-2" id="add_nav_parent" name="parent_id">
-                            <option value="">None (Top Level)</option>
-                            <?php foreach ($parent_navs as $pn): ?>
-                                <option value="<?php echo $pn['id']; ?>"><?php echo htmlspecialchars($pn['label']); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    
-                    <div class="col-md-3">
-                        <label for="add_nav_order" class="form-label small fw-bold">Sort Order</label>
-                        <input type="number" class="form-control form-control-sm rounded-2" id="add_nav_order" name="sort_order" value="0">
-                    </div>
-                    
-                    <div class="col-12 text-end">
-                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4">
-                            <i class="fa-solid fa-plus me-1"></i> Add Navbar Item
-                        </button>
-                    </div>
-                </div>
-            </form>
+        <div class="col-md-7">
+            <h2 class="fs-6 fw-bold mb-3">Current Menu Items</h2>
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Order</th><th>Label</th><th>Page</th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($nav_items as $nv): ?>
+                    <tr>
+                        <td><?php echo (int)$nv['sort_order']; ?></td>
+                        <td class="fw-semibold"><?php echo htmlspecialchars($nv['label']); ?></td>
+                        <td><code><?php echo htmlspecialchars($nv['url']); ?></code></td>
+                        <td class="text-end">
+                            <form method="POST" onsubmit="return confirm('Remove this menu link?');">
+                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="delete_nav">
+                                <input type="hidden" name="nav_id" value="<?php echo (int)$nv['id']; ?>">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
     </div>
-    
-    <!-- 4. SOCIAL MEDIA LINKS -->
-    <div class="tab-pane fade <?php echo ($active_tab === 'social') ? 'show active' : ''; ?>" id="social" role="tabpanel" aria-labelledby="social-tab">
-        <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2">Social Media Portals</h5>
-        <form action="" method="POST" class="needs-validation" novalidate>
-            <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-            <input type="hidden" name="section" value="social">
-            
-            <div class="row g-3">
-                <!-- Facebook -->
-                <div class="col-md-8">
-                    <label for="facebook_url" class="form-label small fw-bold"><i class="fa-brands fa-facebook text-primary me-2"></i>Facebook URL</label>
-                    <input type="url" class="form-control rounded-2" id="facebook_url" name="facebook_url" value="<?php echo htmlspecialchars($settings['facebook_url'] ?? ''); ?>" placeholder="https://facebook.com/yourpage">
-                </div>
-                <div class="col-md-4 d-flex align-items-end mb-1">
-                    <div class="form-check form-switch p-3 border rounded-3 bg-light w-100">
-                        <input class="form-check-input ms-0 me-3" type="checkbox" id="show_facebook" name="show_facebook" value="1" <?php echo (($settings['show_facebook'] ?? '0') === '1') ? 'checked' : ''; ?>>
-                        <label class="form-check-label small fw-bold text-dark" for="show_facebook">Display in Headers & Footers</label>
-                    </div>
-                </div>
-                
-                <!-- Instagram -->
-                <div class="col-md-8">
-                    <label for="instagram_url" class="form-label small fw-bold"><i class="fa-brands fa-instagram text-danger me-2"></i>Instagram URL</label>
-                    <input type="url" class="form-control rounded-2" id="instagram_url" name="instagram_url" value="<?php echo htmlspecialchars($settings['instagram_url'] ?? ''); ?>" placeholder="https://instagram.com/yourhandle">
-                </div>
-                <div class="col-md-4 d-flex align-items-end mb-1">
-                    <div class="form-check form-switch p-3 border rounded-3 bg-light w-100">
-                        <input class="form-check-input ms-0 me-3" type="checkbox" id="show_instagram" name="show_instagram" value="1" <?php echo (($settings['show_instagram'] ?? '0') === '1') ? 'checked' : ''; ?>>
-                        <label class="form-check-label small fw-bold text-dark" for="show_instagram">Display in Headers & Footers</label>
-                    </div>
-                </div>
-                
-                <!-- Twitter -->
-                <div class="col-md-8">
-                    <label for="twitter_url" class="form-label small fw-bold"><i class="fa-brands fa-x-twitter text-dark me-2"></i>Twitter / X URL</label>
-                    <input type="url" class="form-control rounded-2" id="twitter_url" name="twitter_url" value="<?php echo htmlspecialchars($settings['twitter_url'] ?? ''); ?>" placeholder="https://twitter.com/yourhandle">
-                </div>
-                <div class="col-md-4 d-flex align-items-end mb-1">
-                    <div class="form-check form-switch p-3 border rounded-3 bg-light w-100">
-                        <input class="form-check-input ms-0 me-3" type="checkbox" id="show_twitter" name="show_twitter" value="1" <?php echo (($settings['show_twitter'] ?? '0') === '1') ? 'checked' : ''; ?>>
-                        <label class="form-check-label small fw-bold text-dark" for="show_twitter">Display in Headers & Footers</label>
-                    </div>
-                </div>
-                
-                <!-- Youtube -->
-                <div class="col-md-8">
-                    <label for="youtube_url" class="form-label small fw-bold"><i class="fa-brands fa-youtube text-danger me-2"></i>YouTube Channel URL</label>
-                    <input type="url" class="form-control rounded-2" id="youtube_url" name="youtube_url" value="<?php echo htmlspecialchars($settings['youtube_url'] ?? ''); ?>" placeholder="https://youtube.com/c/yourchannel">
-                </div>
-                <div class="col-md-4 d-flex align-items-end mb-1">
-                    <div class="form-check form-switch p-3 border rounded-3 bg-light w-100">
-                        <input class="form-check-input ms-0 me-3" type="checkbox" id="show_youtube" name="show_youtube" value="1" <?php echo (($settings['show_youtube'] ?? '0') === '1') ? 'checked' : ''; ?>>
-                        <label class="form-check-label small fw-bold text-dark" for="show_youtube">Display in Headers & Footers</label>
-                    </div>
-                </div>
-                
-                <!-- Linkedin -->
-                <div class="col-md-8">
-                    <label for="linkedin_url" class="form-label small fw-bold"><i class="fa-brands fa-linkedin text-primary me-2"></i>LinkedIn Company URL</label>
-                    <input type="url" class="form-control rounded-2" id="linkedin_url" name="linkedin_url" value="<?php echo htmlspecialchars($settings['linkedin_url'] ?? ''); ?>" placeholder="https://linkedin.com/company/yourpage">
-                </div>
-                <div class="col-md-4 d-flex align-items-end mb-1">
-                    <div class="form-check form-switch p-3 border rounded-3 bg-light w-100">
-                        <input class="form-check-input ms-0 me-3" type="checkbox" id="show_linkedin" name="show_linkedin" value="1" <?php echo (($settings['show_linkedin'] ?? '0') === '1') ? 'checked' : ''; ?>>
-                        <label class="form-check-label small fw-bold text-dark" for="show_linkedin">Display in Headers & Footers</label>
-                    </div>
-                </div>
-                
-                <div class="col-12 mt-4 border-top pt-3">
-                    <button type="submit" class="btn btn-success rounded-pill px-5">
-                        <i class="fa-solid fa-floppy-disk me-2"></i> Save Social Portals
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-    
-    <!-- 5. CONTACT INFO -->
-    <div class="tab-pane fade <?php echo ($active_tab === 'contact') ? 'show active' : ''; ?>" id="contact" role="tabpanel" aria-labelledby="contact-tab">
-        <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2">Public Contact Information</h5>
-        <form action="" method="POST" class="needs-validation" novalidate>
-            <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-            <input type="hidden" name="section" value="contact">
-            
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label for="contact_phone" class="form-label small fw-bold">Support Phone Number <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control rounded-2" id="contact_phone" name="contact_phone" required value="<?php echo htmlspecialchars($settings['contact_phone'] ?? ''); ?>" placeholder="+1 (555) 000-0000">
-                    <div class="invalid-feedback">Please enter a phone number.</div>
-                </div>
-                
-                <div class="col-md-6">
-                    <label for="contact_email" class="form-label small fw-bold">Support Email Address <span class="text-danger">*</span></label>
-                    <input type="email" class="form-control rounded-2" id="contact_email" name="contact_email" required value="<?php echo htmlspecialchars($settings['contact_email'] ?? ''); ?>" placeholder="support@lurnixehealth.com">
-                    <div class="invalid-feedback">Please enter a valid email address.</div>
-                </div>
-                
-                <div class="col-md-6">
-                    <label for="contact_whatsapp" class="form-label small fw-bold">WhatsApp Business Number (Numeric only with country code)</label>
-                    <input type="text" class="form-control rounded-2" id="contact_whatsapp" name="contact_whatsapp" value="<?php echo htmlspecialchars($settings['contact_whatsapp'] ?? ''); ?>" placeholder="e.g. 15551234567">
-                    <small class="text-muted">No spaces, plus signs, or hyphens (used for dynamic chat routing).</small>
-                </div>
-                
-                <div class="col-md-6">
-                    <label for="contact_address" class="form-label small fw-bold">Office Headquarters Address <span class="text-danger">*</span></label>
-                    <textarea class="form-control rounded-2" id="contact_address" name="contact_address" required rows="2" placeholder="Full street address, city, state and zip..."><?php echo htmlspecialchars($settings['contact_address'] ?? ''); ?></textarea>
-                    <div class="invalid-feedback">Please enter the headquarters address.</div>
-                </div>
-                
-                <div class="col-12 mt-4 border-top pt-3">
-                    <button type="submit" class="btn btn-success rounded-pill px-5">
-                        <i class="fa-solid fa-floppy-disk me-2"></i> Save Contact Configurations
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-    
-    <!-- 6. FOOTER -->
-    <div class="tab-pane fade <?php echo ($active_tab === 'footer') ? 'show active' : ''; ?>" id="footer" role="tabpanel" aria-labelledby="footer-tab">
-        <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2">Footer layout configurations</h5>
-        <form action="" method="POST" class="needs-validation" novalidate>
-            <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-            <input type="hidden" name="section" value="footer">
-            
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label for="footer_tagline" class="form-label small fw-bold">Footer Brand Sub-tagline</label>
-                        <input type="text" class="form-control rounded-2" id="footer_tagline" name="footer_tagline" value="<?php echo htmlspecialchars($settings['footer_tagline'] ?? ''); ?>" placeholder="e.g. Providing quality healthcare solutions.">
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="footer_copyright" class="form-label small fw-bold">Copyright String</label>
-                        <input type="text" class="form-control rounded-2" id="footer_copyright" name="footer_copyright" value="<?php echo htmlspecialchars($settings['footer_copyright'] ?? ''); ?>" placeholder="e.g. © 2026 LurnixeHealth. All rights reserved.">
-                    </div>
-                </div>
-                
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label for="footer_description" class="form-label small fw-bold">Footer Overview / Short Bio</label>
-                        <textarea class="form-control rounded-2" id="footer_description" name="footer_description" rows="4" placeholder="Brief paragraph about company goals, certifications or licensing..."><?php echo htmlspecialchars($settings['footer_description'] ?? ''); ?></textarea>
-                    </div>
-                </div>
-                
-                <div class="col-12 mt-4 border-top pt-3">
-                    <button type="submit" class="btn btn-success rounded-pill px-5">
-                        <i class="fa-solid fa-floppy-disk me-2"></i> Save Footer Layouts
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-    
-    <!-- 7. SEO SETTINGS -->
-    <div class="tab-pane fade <?php echo ($active_tab === 'seo') ? 'show active' : ''; ?>" id="seo" role="tabpanel" aria-labelledby="seo-tab">
-        <h5 class="text-primary fw-bold mb-4 font-heading border-bottom pb-2">Global Search Engine Optimization (SEO) Metadata</h5>
-        <form action="" method="POST" class="needs-validation" novalidate>
-            <input type="hidden" name="csrf_token" value="<?php echo $csrf; ?>">
-            <input type="hidden" name="section" value="seo">
-            
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label for="meta_title" class="form-label small fw-bold">Default SEO Meta Title <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-2" id="meta_title" name="meta_title" required value="<?php echo htmlspecialchars($settings['meta_title'] ?? ''); ?>" placeholder="e.g. LurnixeHealth - Secure Family Portal">
-                        <div class="invalid-feedback">Please enter the Meta Title.</div>
-                        <small class="text-muted">Recommended length: 50-60 characters.</small>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="meta_keywords" class="form-label small fw-bold">Global SEO Meta Keywords</label>
-                        <textarea class="form-control rounded-2" id="meta_keywords" name="meta_keywords" rows="3" placeholder="Comma separated terms (e.g. health card, medical records, doctors)..."><?php echo htmlspecialchars($settings['meta_keywords'] ?? ''); ?></textarea>
-                        <small class="text-muted">Provide comma-separated keywords.</small>
-                    </div>
-                </div>
-                
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label for="meta_description" class="form-label small fw-bold">Default SEO Meta Description <span class="text-danger">*</span></label>
-                        <textarea class="form-control rounded-2" id="meta_description" name="meta_description" required rows="6" placeholder="Provide a summary sentence to appear in search engine listings..."><?php echo htmlspecialchars($settings['meta_description'] ?? ''); ?></textarea>
-                        <div class="invalid-feedback">Please enter the Meta Description.</div>
-                        <small class="text-muted">Recommended length: 150-160 characters.</small>
-                    </div>
-                </div>
-                
-                <div class="col-12 mt-4 border-top pt-3">
-                    <button type="submit" class="btn btn-success rounded-pill px-5">
-                        <i class="fa-solid fa-floppy-disk me-2"></i> Save Metadata Settings
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-    
+
+<?php elseif ($active_tab === 'footer'): ?>
+    <form method="POST" action="preferences.php?tab=footer" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="footer">
+        <div class="col-12"><label class="form-label small fw-bold">Footer Tagline</label><input type="text" name="footer_tagline" class="form-control" value="<?php echo htmlspecialchars($settings['footer_tagline'] ?? ''); ?>"></div>
+        <div class="col-12"><label class="form-label small fw-bold">Footer Description</label><textarea name="footer_description" class="form-control" rows="3"><?php echo htmlspecialchars($settings['footer_description'] ?? ''); ?></textarea></div>
+        <div class="col-12"><label class="form-label small fw-bold">Copyright Text</label><input type="text" name="footer_copyright" class="form-control" value="<?php echo htmlspecialchars($settings['footer_copyright'] ?? ''); ?>"></div>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Footer</button></div>
+    </form>
+
+<?php elseif ($active_tab === 'social'): ?>
+    <form method="POST" action="preferences.php?tab=social" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="social">
+        <?php foreach (['facebook' => 'Facebook', 'instagram' => 'Instagram', 'twitter' => 'X / Twitter', 'youtube' => 'YouTube', 'linkedin' => 'LinkedIn'] as $sk => $sl): ?>
+            <div class="col-md-8"><label class="form-label small fw-bold"><?php echo $sl; ?> URL</label><input type="url" name="<?php echo $sk; ?>_url" class="form-control" value="<?php echo htmlspecialchars($settings[$sk . '_url'] ?? ''); ?>"></div>
+            <div class="col-md-4 d-flex align-items-end pb-2"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="show_<?php echo $sk; ?>" <?php echo ($settings['show_' . $sk] ?? '0') === '1' ? 'checked' : ''; ?>><label class="form-check-label small">Show in footer</label></div></div>
+        <?php endforeach; ?>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save Social Links</button></div>
+    </form>
+
+<?php elseif ($active_tab === 'seo'): ?>
+    <form method="POST" action="preferences.php?tab=seo" class="row g-3">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>"><input type="hidden" name="section" value="seo">
+        <div class="col-12"><label class="form-label small fw-bold">Default Meta Title</label><input type="text" name="meta_title" class="form-control" value="<?php echo htmlspecialchars($settings['meta_title'] ?? ''); ?>"></div>
+        <div class="col-12"><label class="form-label small fw-bold">Default Meta Description</label><textarea name="meta_description" class="form-control" rows="2"><?php echo htmlspecialchars($settings['meta_description'] ?? ''); ?></textarea></div>
+        <div class="col-12"><label class="form-label small fw-bold">Meta Keywords</label><input type="text" name="meta_keywords" class="form-control" value="<?php echo htmlspecialchars($settings['meta_keywords'] ?? ''); ?>"></div>
+        <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-semibold">Save SEO Settings</button></div>
+    </form>
+<?php endif; ?>
 </div>
 
+<?php echo lx_render_media_picker_assets($library_items); ?>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

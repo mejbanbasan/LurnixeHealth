@@ -28,8 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     
     // Validate status values
-    $allowed_statuses = ['active', 'expired', 'suspended', 'deactivated'];
-    if (!in_array($new_status, $allowed_statuses)) {
+    $allowed_statuses = ['active', 'pending', 'expired', 'suspended', 'deactivated'];
+    if (!in_array($new_status, $allowed_statuses, true)) {
         echo json_encode(['success' => false, 'message' => 'Invalid status parameter.']);
         exit;
     }

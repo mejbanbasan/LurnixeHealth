@@ -45,6 +45,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         
+        $current_status = strtolower(trim((string)$member['status']));
+        if (in_array($current_status, ['suspended', 'deactivated'], true)) {
+            echo json_encode(['success' => false, 'message' => 'Cannot auto-activate a ' . strtoupper($current_status) . ' membership via renewal. Update status with authorization first.']);
+            exit;
+        }
         $current_expiry = $member['validity_date'];
         
         // 2. Transaction execution
@@ -54,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $renewal_stmt = $pdo->prepare("INSERT INTO renewals (member_id, renewed_by, previous_validity, new_validity, renewal_duration_years) VALUES (?, ?, ?, ?, ?)");
         $renewal_stmt->execute([$member_id, $_SESSION['admin_id'], $current_expiry, $new_expiry, $duration]);
         
-        // Update member validity date, payment status, and reset card status to 'active'
+        // Update member validity date, payment status, and set eligible status to 'active'
         $update_stmt = $pdo->prepare("UPDATE members SET validity_date = ?, status = 'active', payment_status = 1 WHERE member_id = ?");
         $update_stmt->execute([$new_expiry, $member_id]);
         
@@ -74,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->rollBack();
         }
         error_log("Failed to renew member card: " . $e->getMessage());
-        echo json_encode(['success' => false, 'message' => 'Database operation failed: ' . $e->getMessage()]);
+        echo json_encode(['success' => false, 'message' => 'A database error occurred while renewing the card.']);
         exit;
     }
 } else {

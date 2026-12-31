@@ -5,28 +5,26 @@
  */
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/security_headers.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/cms_helpers.php';
 
 // Fetch site settings from DB
-$settings = [];
-try {
-    $settings_stmt = $pdo->query("SELECT setting_key, setting_value FROM site_settings");
-    while ($row = $settings_stmt->fetch()) {
-        $settings[$row['setting_key']] = $row['setting_value'];
-    }
-} catch (Exception $e) {
-    error_log("Failed to fetch site settings in header: " . $e->getMessage());
-}
+$settings = lx_get_settings($pdo);
 
-$site_name = $settings['site_name'] ?? 'LurnixeHealth';
+$site_name = !empty($settings['site_name']) ? $settings['site_name'] : 'LurnixeHealth';
 $site_tagline = $settings['site_tagline'] ?? 'Caring for Your Health';
 $logo_path = $settings['logo_path'] ?? '';
 $favicon_path = $settings['favicon_path'] ?? '';
 $meta_title = $settings['meta_title'] ?? ($site_name . ' - ' . $site_tagline);
-$meta_description = $settings['meta_description'] ?? 'Lurnixe Health Family Health Card Management System - Smart. Simple. Secure.';
+$meta_description = isset($page_description) ? $page_description : ($settings['meta_description'] ?? 'Lurnixe Health Family Health Card Management System - Smart. Simple. Secure.');
 $meta_keywords = $settings['meta_keywords'] ?? 'health card, medical card';
-$contact_phone = $settings['contact_phone'] ?? '+1 (800) 123-4567';
+$contact_phone = $settings['contact_phone'] ?? '';
 $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
+$canonical_url = isset($page_canonical) ? $page_canonical : (BASE_URL . ltrim(basename($_SERVER['PHP_SELF'] ?? 'index.php'), '/'));
+$og_image = isset($page_og_image) ? $page_og_image : (isset($page_og_image_rel) ? BASE_URL . ltrim($page_og_image_rel, '/') : (BASE_URL . 'assets/images/logo.png'));
+$use_redesign_assets = !empty($use_redesign_assets);
+$use_v2_assets = !empty($use_v2_assets);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -36,14 +34,24 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
     <title><?php echo isset($page_title) ? htmlspecialchars($page_title) . " | " . htmlspecialchars($site_name) : htmlspecialchars($meta_title); ?></title>
     <meta name="description" content="<?php echo htmlspecialchars($meta_description); ?>">
     <meta name="keywords" content="<?php echo htmlspecialchars($meta_keywords); ?>">
+    <link rel="canonical" href="<?php echo htmlspecialchars($canonical_url); ?>">
+    <meta property="og:title" content="<?php echo isset($page_title) ? htmlspecialchars($page_title . ' | ' . $site_name) : htmlspecialchars($meta_title); ?>">
+    <meta property="og:description" content="<?php echo htmlspecialchars($meta_description); ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="<?php echo htmlspecialchars($canonical_url); ?>">
+    <meta property="og:image" content="<?php echo htmlspecialchars($og_image); ?>">
     
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="<?php echo BASE_URL; ?>assets/images/qr_logo.png?v=3.0">
     
-    <!-- Google Fonts (Poppins & Open Sans) -->
+    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <?php if ($use_v2_assets || $use_redesign_assets): ?>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <?php else: ?>
+        <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <?php endif; ?>
     
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -54,13 +62,20 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
     <!-- FontAwesome 6 (for rich iconography) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
-    <!-- AOS (Animate on Scroll) CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" rel="stylesheet">
+    <?php if (!$use_redesign_assets && !$use_v2_assets): ?>
+        <!-- AOS (Animate on Scroll) CSS -->
+        <link href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" rel="stylesheet">
+    <?php endif; ?>
     
     <!-- Custom Style CSS -->
     <link href="<?php echo BASE_URL; ?>assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
+    <?php if ($use_v2_assets && file_exists(__DIR__ . '/../assets/css/public-v2.css')): ?>
+        <link href="<?php echo BASE_URL; ?>assets/css/public-v2.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/public-v2.css'); ?>" rel="stylesheet">
+    <?php elseif ($use_redesign_assets && file_exists(__DIR__ . '/../assets/css/public-redesign.css')): ?>
+        <link href="<?php echo BASE_URL; ?>assets/css/public-redesign.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/public-redesign.css'); ?>" rel="stylesheet">
+    <?php endif; ?>
 </head>
-<body class="public-page <?php echo isset($body_class) ? htmlspecialchars($body_class) : ''; ?>">
+<body class="public-page <?php echo $use_v2_assets ? 'lx2-page ' : ($use_redesign_assets ? 'lx-redesign ' : ''); ?><?php echo isset($body_class) ? htmlspecialchars($body_class) : ''; ?>">
 
 
 
@@ -177,8 +192,9 @@ $contact_email = $settings['contact_email'] ?? 'support@lurnixehealth.com';
                         } else {
                             $nav_url = (strpos($nav['url'], 'http') === 0 || strpos($nav['url'], 'https') === 0) ? $nav['url'] : BASE_URL . $nav['url'];
                             $is_active = (basename($_SERVER['PHP_SELF']) === $nav['url']) ? 'active' : '';
+                            $aria_current = $is_active ? ' aria-current="page"' : '';
                             echo '<li class="nav-item">';
-                            echo '<a class="nav-link ' . $is_active . '" href="' . $nav_url . '">' . htmlspecialchars($nav['label']) . '</a>';
+                            echo '<a class="nav-link ' . $is_active . '" href="' . $nav_url . '"' . $aria_current . '>' . htmlspecialchars($nav['label']) . '</a>';
                             echo '</li>';
                         }
                     }

@@ -24,3 +24,12 @@ uploads/qrcodes/*
 
 uploads/cards/*
 !uploads/cards/.gitkeep
+
+uploads/media/*
+uploads/branding/*
+
+# Ignore local test databases and scratch helpers
+*.sqlite
+*.sqlite3
+*.db
+local_*.php

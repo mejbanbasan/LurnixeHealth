@@ -51,8 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $health_info = trim($_POST['health_info'] ?? '');
     
     // Card Settings
-    $validity = intval($_POST['validity'] ?? 1);
-    $payment_status = isset($_POST['payment_status']) ? 1 : 0;
+    $validity = max(1, min(5, intval($_POST['validity'] ?? 1)));
+    $payment_status = (!empty($_POST['payment_status']) && $_POST['payment_status'] !== '0') ? 1 : 0;
     
     // 3. Validation
     if (empty($name) || empty($gender) || empty($dob) || empty($mobile) || empty($addr_line1) || empty($city) || empty($state) || empty($pincode) || empty($blood_group) || empty($emergency_name) || empty($emergency_mobile)) {
@@ -137,9 +137,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Generate unique Member ID
         $member_id = generate_member_id($pdo);
         
+        // Separate payment status and membership status:
+        // Unpaid registrations save as 'pending' (NOT active) until payment is confirmed.
+        $initial_status = ($payment_status === 1) ? 'active' : 'pending';
+
         // Insert member profile
         $sql = "INSERT INTO members (member_id, name, photo, mobile, alt_mobile, email, address, city, state, pincode, dob, age, gender, blood_group, allergies, health_info, emergency_name, emergency_mobile, validity_date, status, payment_status, created_by) 
-                VALUES (:member_id, :name, :photo, :mobile, :alt_mobile, :email, :address, :city, :state, :pincode, :dob, :age, :gender, :blood_group, :allergies, :health_info, :emergency_name, :emergency_mobile, :validity_date, 'active', :payment_status, :created_by)";
+                VALUES (:member_id, :name, :photo, :mobile, :alt_mobile, :email, :address, :city, :state, :pincode, :dob, :age, :gender, :blood_group, :allergies, :health_info, :emergency_name, :emergency_mobile, :validity_date, :status, :payment_status, :created_by)";
         
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
@@ -162,6 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':emergency_name' => $emergency_name,
             ':emergency_mobile' => $emergency_mobile,
             ':validity_date' => $validity_date,
+            ':status' => $initial_status,
             ':payment_status' => $payment_status,
             ':created_by' => $_SESSION['admin_id']
         ]);
@@ -200,8 +205,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         echo json_encode([
             'success' => true,
-            'message' => 'Member registered successfully.',
-            'member_id' => $member_id
+            'message' => $payment_status === 1
+                ? 'Member registered and activated successfully.'
+                : 'Member saved with Payment Pending. Confirm payment before issuing an active health card.',
+            'member_id' => $member_id,
+            'status' => $initial_status,
+            'payment_status' => $payment_status
         ]);
         exit;
         
@@ -214,7 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         error_log("Failed to register member: " . $e->getMessage());
-        echo json_encode(['success' => false, 'message' => 'Database operation failed: ' . $e->getMessage()]);
+        echo json_encode(['success' => false, 'message' => 'A database error occurred while saving the member. Please try again.']);
         exit;
     }
 } else {
